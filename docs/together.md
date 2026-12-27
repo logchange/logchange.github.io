@@ -96,7 +96,7 @@ Add your own steps to `before`, for example the command that sets the version in
         if: github.event.created # only when the branch is new, not after commits made by valhalla
         runs-on: ubuntu-latest
         container:
-          image: logchange/valhalla:1.15.0
+          image: logchange/valhalla:1.15.1
         permissions:
           contents: write
           pull-requests: write
@@ -121,14 +121,13 @@ Add your own steps to `before`, for example the command that sets the version in
 
     valhalla:
       stage: release
-      image: logchange/valhalla:1.15.0
+      image: logchange/valhalla:1.15.1
       dependencies: []
       rules:
         - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "schedule"
           when: never
         - if: $CI_COMMIT_BRANCH =~ /^release-/ && $CI_COMMIT_TITLE !~ /VALHALLA SKIP/
       script:
-        - git switch -C "$CI_COMMIT_BRANCH" # GitLab checks out a commit, valhalla needs a branch
         - valhalla
     ```
 

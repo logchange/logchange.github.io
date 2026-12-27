@@ -72,7 +72,7 @@ flowchart LR
   E --> F["Comment:<br>release ready"]
 ```
 
-Warnings and errors are added as comments to the pull request, so you do not have to search the CI logs.
+Warnings and errors are added as comments to the pull request. When a command fails, the comment links to the job log.
 
 ## What you get
 

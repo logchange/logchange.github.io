@@ -14,7 +14,7 @@ At the end of this page your application will report its version and the state o
     <dependency>
         <groupId>dev.logchange.hofund</groupId>
         <artifactId>hofund-spring-boot-starter</artifactId>
-        <version>3.1.0</version>
+        <version>3.1.3</version>
     </dependency>
     ```
 
@@ -30,6 +30,10 @@ At the end of this page your application will report its version and the state o
 
     The 2.x line is deprecated. Move to 3.x together with Spring Boot 4.
 
+    !!! warning "Applications without embedded Tomcat"
+
+        With Jetty, WebFlux or no web server at all, hofund 2.x stops the application at startup. [Turn off one class](faq.md#required-a-bean-of-type-hofundwebserverinfoprovider) and everything else works.
+
 hofund needs Actuator and the Prometheus registry. If you do not have them yet:
 
 ```xml title="pom.xml"
@@ -42,10 +46,6 @@ hofund needs Actuator and the Prometheus registry. If you do not have them yet:
     <artifactId>micrometer-registry-prometheus</artifactId>
 </dependency>
 ```
-
-!!! warning "Applications without embedded Tomcat"
-
-    With Jetty, WebFlux or no web server at all, hofund 3.1.0 stops the application at startup. [Turn off one class](faq.md#required-a-bean-of-type-hofundwebserverinfoprovider) and everything else works.
 
 ## 2. Name the application
 

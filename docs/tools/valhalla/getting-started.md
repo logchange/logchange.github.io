@@ -61,7 +61,7 @@ If your default branch on GitHub is not `main`, add [`target_branch`](reference.
         if: github.event.created # only when the branch is new, not after commits made by valhalla
         runs-on: ubuntu-latest
         container:
-          image: logchange/valhalla:1.15.0
+          image: logchange/valhalla:1.15.1
         permissions:
           contents: write
           pull-requests: write
@@ -84,7 +84,7 @@ If your default branch on GitHub is not `main`, add [`target_branch`](reference.
 
     valhalla:
       stage: release
-      image: logchange/valhalla:1.15.0
+      image: logchange/valhalla:1.15.1
       # without artifacts from other jobs, because valhalla commits all new files
       dependencies: []
       rules:
@@ -92,7 +92,6 @@ If your default branch on GitHub is not `main`, add [`target_branch`](reference.
           when: never
         - if: $CI_COMMIT_BRANCH =~ /^release-/ && $CI_COMMIT_TITLE !~ /VALHALLA SKIP/
       script:
-        - git switch -C "$CI_COMMIT_BRANCH" # GitLab checks out a commit, valhalla needs a branch
         - valhalla
     ```
 

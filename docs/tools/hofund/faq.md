@@ -63,7 +63,7 @@ The `detected_version` label is read once, when the application that checks star
 
 ### Required a bean of type HofundWebServerInfoProvider
 
-hofund 3.1.0 reads the version of the web server only from Tomcat and stops the application when there is no Tomcat. Exclude this part, other metrics work without it:
+hofund older than 3.1.3 stops the application when there is no embedded Tomcat. With Spring Boot 4 update hofund. With Spring Boot 2 and 3 there is no fixed version, so exclude this part. Other metrics work without it:
 
 ```yaml title="application.yml"
 spring:

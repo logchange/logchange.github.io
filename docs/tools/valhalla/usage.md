@@ -125,9 +125,11 @@ commit_before_release:
 
 An unknown variable stays in the text as it is, for example `{TYPO}`.
 
-!!! danger "Write secrets as `$NAME`, not `{NAME}`"
+!!! warning "Write secrets as `$NAME`, not `{NAME}`"
 
-    When a command fails, valhalla puts it into a comment in the pull request, with the values of all `{NAME}` variables. Only `VALHALLA_TOKEN` is masked. Bash reads `$NAME` by itself, so the comment contains just the name. `${NAME}` is not safe, because valhalla replaces the `{NAME}` inside it.
+    valhalla writes the values of all `{NAME}` variables to the job log and hides only `VALHALLA_TOKEN`. The rest depends on your CI: GitHub hides secrets and GitLab hides masked variables, but only when they are printed unchanged. Bash reads `$NAME` by itself, so the log contains just the name. `${NAME}` is not safe, because valhalla replaces the `{NAME}` inside it.
+
+    Use valhalla 1.15.1 or newer. Older versions also published commands with these values in comments in the pull request.
 
 ## Recipes
 
