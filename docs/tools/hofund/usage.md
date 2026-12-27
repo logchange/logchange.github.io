@@ -1,630 +1,249 @@
-# Usage Guide
+---
+description: Check HTTP services, databases, queues and custom connections with hofund, print them at startup, draw them in Grafana and set up alerts.
+---
 
-> GitHub repository: [https://github.com/logchange/hofund](https://github.com/logchange/hofund)
+# hofund Usage Guide
 
-This guide covers detailed usage scenarios, configuration examples, and advanced integration patterns for Hofund.
+This page assumes that hofund is [already in your application](getting-started.md).
 
-## Table of Contents
+## HTTP connections
 
-- [Connection Types](#connection-types)
-- [HTTP Connections](#http-connections)
-- [Database Connections](#database-connections)
-- [Custom Connections](#custom-connections)
-- [Configuration Options](#configuration-options)
-- [Advanced Features](#advanced-features)
-- [Integration Patterns](#integration-patterns)
-- [Monitoring and Visualization](#monitoring-and-visualization)
-
-## Connection Types
-
-Hofund supports multiple connection types, each designed for specific monitoring scenarios:
-
-- **HTTP**: REST APIs, web services, microservices
-- **DATABASE**: PostgreSQL, Oracle, H2, MySQL
-- **QUEUE**: Message queues and brokers
-- **FTP**: File transfer services
-
-## HTTP Connections
-
-### Simple HTTP Connection
-
-The easiest way to monitor an HTTP endpoint:
-
-```java
-@Configuration
-public class HttpConnectionsConfig {
-    
-    @Bean
-    public SimpleHofundHttpConnection paymentApiConnection() {
-        return new SimpleHofundHttpConnection(
-            "payment-api", 
-            "https://payment-service.example.com/actuator/health"
-        );
-    }
-    
-    @Bean
-    public SimpleHofundHttpConnection userServiceConnection() {
-        return new SimpleHofundHttpConnection(
-            "user-service", 
-            "http://user-service:8080/health"
-        );
-    }
-}
-```
-
-### HTTP Connection with Version Requirements
-
-Monitor services with specific version requirements:
+The shortest version needs a name and a URL:
 
 ```java
 @Bean
-public SimpleHofundHttpConnection criticalServiceConnection() {
-    return new SimpleHofundHttpConnection(
-        "critical-service", 
-        "https://critical-service.example.com/actuator/health"
-    ).withRequiredVersion("2.1.0");
+public SimpleHofundHttpConnection paymentApi() {
+    return new SimpleHofundHttpConnection("payment-api", "https://payment-api.example.com/actuator/health");
 }
 ```
 
-### HTTP Connection with Custom Method
+A response with a status from 100 to 399 means that the connection works. hofund waits at most one second to connect and one second for data.
 
-Use different HTTP methods for health checks:
+You can pass a different method or turn the check off:
 
 ```java
-@Bean
-public SimpleHofundHttpConnection postBasedHealthCheck() {
-    return new SimpleHofundHttpConnection(
-        "post-health-service", 
-        "https://service.example.com/api/health", 
-        RequestMethod.POST
-    );
-}
+new SimpleHofundHttpConnection("legacy-api", "https://legacy.example.com/ping", RequestMethod.POST);
+new SimpleHofundHttpConnection("legacy-api", "https://legacy.example.com/ping", CheckingStatus.INACTIVE);
 ```
 
-### Custom HTTP Connection with AbstractHofundBasicHttpConnection
+### Headers, timeouts and conditions
 
-For more control over HTTP connections:
+For more control extend `AbstractHofundBasicHttpConnection`:
 
 ```java
 @Component
-public class CustomPaymentHealthCheck extends AbstractHofundBasicHttpConnection {
+public class PaymentConnection extends AbstractHofundBasicHttpConnection {
 
-    @Value("${hofund.connection.payment.target:payment-service}")
-    private String target;
+    @Value("${payment.url}")
+    private String url;
 
-    @Value("${hofund.connection.payment.url:http://payment-service:8080}")
-    private String baseUrl;
+    @Value("${payment.token}")
+    private String token;
 
-    @Value("${hofund.connection.payment.health-endpoint:/actuator/health}")
-    private String healthEndpoint;
+    @Value("${payment.enabled:true}")
+    private boolean enabled;
 
     @Override
     protected String getTarget() {
-        return target;
+        return "payment-api";
     }
 
     @Override
     protected String getUrl() {
-        return baseUrl + healthEndpoint;
+        return url + "/actuator/health";
     }
 
     @Override
-    protected RequestMethod getRequestMethod() {
-        return RequestMethod.GET; // Default, can be overridden
+    protected List<RequestHeader> getRequestHeaders() {
+        return List.of(RequestHeader.of("Authorization", "Bearer " + token));
     }
 
     @Override
-    protected CheckingStatus getCheckingStatus() {
-        // Can be ACTIVE or INACTIVE based on conditions
-        return CheckingStatus.ACTIVE;
-    }
-
-    @Override
-    protected String getRequiredVersion() {
-        return "1.5.0"; // Optional version requirement
-    }
-}
-```
-
-### Conditional HTTP Connection
-
-Enable/disable connections based on environment:
-
-```java
-@Component
-@ConditionalOnProperty(name = "hofund.connections.external.enabled", havingValue = "true")
-public class ExternalServiceHealthCheck extends AbstractHofundBasicHttpConnection {
-
-    @Override
-    protected String getTarget() {
-        return "external-api";
-    }
-
-    @Override
-    protected String getUrl() {
-        return "https://external-api.example.com/health";
+    protected int getReadTimeout() {
+        return 2000;
     }
 
     @Override
     protected CheckingStatus getCheckingStatus() {
-        // Disable in local development
-        if (isLocalEnvironment()) {
-            return CheckingStatus.INACTIVE;
-        }
-        return CheckingStatus.ACTIVE;
-    }
-
-    private boolean isLocalEnvironment() {
-        return Arrays.asList(environment.getActiveProfiles())
-                    .contains("local");
+        return enabled ? CheckingStatus.ACTIVE : CheckingStatus.INACTIVE;
     }
 }
 ```
 
-## Database Connections
+Send secrets in headers, not in the URL, because the URL is written to logs.
 
-Hofund automatically detects and monitors supported database connections:
+### Required version
 
-### Supported Databases
-
-- **PostgreSQL**: Automatically detected from DataSource
-- **Oracle**: Automatically detected from DataSource  
-- **H2**: Automatically detected from DataSource
-- **MySQL**: Automatically detected from DataSource
-
-### Multiple Database Connections
-
-```yaml
-# application.yml
-spring:
-  datasource:
-    primary:
-      url: jdbc:postgresql://localhost:5432/primary_db
-      username: user
-      password: password
-    secondary:
-      url: jdbc:mysql://localhost:3306/secondary_db  
-      username: user
-      password: password
-```
+Tell hofund which version of the other service you need:
 
 ```java
-@Configuration
-public class DatabaseConfiguration {
-    
-    @Bean
-    @Primary
-    @ConfigurationProperties("spring.datasource.primary")
-    public DataSource primaryDataSource() {
-        return DataSourceBuilder.create().build();
-    }
-    
-    @Bean
-    @ConfigurationProperties("spring.datasource.secondary") 
-    public DataSource secondaryDataSource() {
-        return DataSourceBuilder.create().build();
-    }
-}
+return new SimpleHofundHttpConnection("catalog-api", "https://catalog.example.com/actuator/info")
+        .withRequiredVersion("1.0.1");
 ```
 
-## Custom Connections
+The checked address has to return the version in this form, without spaces and line breaks, otherwise it is `UNKNOWN`:
 
-### Manual Connection Creation
-
-Create connections with custom logic:
-
-```java
-@Configuration
-public class CustomConnectionsConfig {
-    
-    @Bean
-    public HofundConnection redisConnection() {
-        return new HofundConnection(
-            "redis-cache",                           // target name
-            "redis://localhost:6379",               // URL
-            Type.QUEUE,                             // connection type
-            new AtomicReference<>(() -> {           // connection function
-                try {
-                    // Your custom connection logic
-                    Jedis jedis = new Jedis("localhost", 6379);
-                    String response = jedis.ping();
-                    jedis.close();
-                    
-                    return HofundConnectionResult.http(
-                        Status.UP, 
-                        HofundConnectionResult.NOT_APPLICABLE
-                    );
-                } catch (Exception e) {
-                    return HofundConnectionResult.http(
-                        Status.DOWN, 
-                        HofundConnectionResult.UNKNOWN
-                    );
-                }
-            }),
-            "Redis cache connection"                // description
-        );
-    }
-    
-    @Bean
-    public HofundConnection mqttConnection() {
-        return new HofundConnection(
-            "mqtt-broker",
-            "mqtt://mqtt.example.com:1883",
-            Type.QUEUE,
-            new AtomicReference<>(() -> {
-                try {
-                    // MQTT connection test logic
-                    MqttClient client = new MqttClient("tcp://mqtt.example.com:1883", 
-                                                      MqttClient.generateClientId());
-                    client.connect();
-                    boolean isConnected = client.isConnected();
-                    client.disconnect();
-                    
-                    return HofundConnectionResult.http(
-                        isConnected ? Status.UP : Status.DOWN,
-                        HofundConnectionResult.NOT_APPLICABLE
-                    );
-                } catch (Exception e) {
-                    return HofundConnectionResult.http(Status.DOWN, HofundConnectionResult.UNKNOWN);
-                }
-            }),
-            "MQTT message broker"
-        );
-    }
-}
+```json
+{"application":{"name":"catalog-api","version":"1.0.4"}}
 ```
 
-### Custom ConnectionFunction
+If the other service is a Spring Boot application, this configuration is enough:
 
-Reusable connection functions:
-
-```java
-public class CustomConnectionFunctions {
-    
-    public static ConnectionFunction tcpConnectionFunction(String host, int port) {
-        return () -> {
-            try (Socket socket = new Socket()) {
-                socket.connect(new InetSocketAddress(host, port), 5000);
-                return HofundConnectionResult.http(Status.UP, HofundConnectionResult.NOT_APPLICABLE);
-            } catch (IOException e) {
-                return HofundConnectionResult.http(Status.DOWN, HofundConnectionResult.UNKNOWN);
-            }
-        };
-    }
-    
-    public static ConnectionFunction httpConnectionWithTimeout(String url, int timeoutMs) {
-        return () -> {
-            try {
-                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(timeoutMs);
-                connection.setReadTimeout(timeoutMs);
-                connection.setRequestMethod("GET");
-                
-                int responseCode = connection.getResponseCode();
-                if (responseCode >= 200 && responseCode < 300) {
-                    return HofundConnectionResult.http(Status.UP, connection);
-                } else {
-                    return HofundConnectionResult.http(Status.DOWN, HofundConnectionResult.UNKNOWN);
-                }
-            } catch (Exception e) {
-                return HofundConnectionResult.http(Status.DOWN, HofundConnectionResult.UNKNOWN);
-            }
-        };
-    }
-}
-```
-
-## Configuration Options
-
-### Application Information Configuration
-
-```yaml
-# application.yml
-hofund:
+```yaml title="application.yml of catalog-api"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,info,prometheus"
   info:
-    application:
-      name: my-application           # Application name (lowercase recommended)
-      version: 1.2.3                # Application version
-      type: microservice            # Application type (default: app)
-      icon: docker                  # Grafana icon (default: docker)
-```
-
-```properties
-# application.properties
-hofund.info.application.name=my-application
-hofund.info.application.version=1.2.3
-hofund.info.application.type=microservice
-hofund.info.application.icon=docker
-```
-
-### Git Information Configuration
-
-Override git information if needed:
-
-```yaml
-hofund:
-  git-info:
-    commit:
-      id: abc123def456                        # Full commit ID
-      id-abbrev: abc123f                      # Abbreviated commit ID
-    dirty: false                             # Whether working directory had uncommitted changes
-    branch: main                             # Git branch name
-    build:
-      host: build-server                     # Build machine hostname
-      time: "2025-08-30T20:45:00+0100"      # Build timestamp
-```
-
-### Connection-Specific Properties
-
-Configure connections through properties:
-
-```yaml
-# Custom connection configuration
-hofund:
-  connections:
-    payment:
+    env:
       enabled: true
-      url: https://payment-api.example.com
-      timeout: 5000
-      required-version: "2.1.0"
-    
-    external-service:
-      enabled: false  # Disabled in this environment
-      url: https://external-service.com
+
+info:
+  application:
+    name: "@project.name@"
+    version: "@project.version@"
 ```
 
-## Advanced Features
+Both versions are visible in the metric. If the detected one is too low, the [connection table](#connection-table) also logs an error.
 
-### Environment-Based Connection Disabling
+## Database connections
 
-Disable specific connections using environment variables:
+Every `DataSource` in the application is checked automatically, also when there are several of them. PostgreSQL, Oracle and H2 are recognized and named, for example `cart_database_postgresql`. Others are checked with `SELECT 1` and get a name that ends with `_database_unknown`. [Read more](faq.md#why-is-my-database-missing) if you see this name for a known database.
+
+## Queue connections
+
+*Since 3.1.0.* hofund does not depend on any messaging client. You give it a function that connects to the broker: if it returns, the connection works, if it throws, it does not.
+
+```java
+@Bean
+public SimpleHofundQueueConnection broker(ConnectionFactory probeConnectionFactory) {
+    return new SimpleHofundQueueConnection("broker", "amqp://broker.example.com:5672", () -> {
+        try (Connection connection = probeConnectionFactory.createConnection()) {
+            connection.start();
+        }
+    });
+}
+```
+
+- Use a separate connection factory without caching or pooling. A cached connection can report that everything is fine long after the broker went down.
+- Keep the timeout short, because the function runs when Prometheus collects metrics.
+- Never create a consumer on a real queue, it could take a real message.
+
+## Custom connections
+
+For everything else create a `HofundConnectionsProvider` and build the connections yourself. A single `HofundConnection` bean is not enough, hofund reads only providers.
+
+```java
+@Component
+public class RedisConnectionsProvider implements HofundConnectionsProvider {
+
+    private final RedisConnectionFactory redis;
+
+    public RedisConnectionsProvider(RedisConnectionFactory redis) {
+        this.redis = redis;
+    }
+
+    @Override
+    public List<HofundConnection> getConnections() {
+        return List.of(new HofundConnection(
+                "sessions",
+                "redis://redis.example.com:6379",
+                Type.DATABASE,
+                new AtomicReference<>(this::check),
+                "redis"
+        ));
+    }
+
+    private HofundConnectionResult check() {
+        try (RedisConnection connection = redis.getConnection()) {
+            connection.ping();
+            return HofundConnectionResult.db(Status.UP);
+        } catch (Exception e) {
+            return HofundConnectionResult.db(Status.DOWN);
+        }
+    }
+}
+```
+
+The same way works for connections known only at startup, for example read from service discovery.
+
+Names have to be unique: the application does not start if two connections have the same target, or if a target has the same name as the application.
+
+## Turn off a check
+
+Set a variable for the connection and restart the application:
 
 ```bash
-# Disable payment-api connection
-export HOFUND_CONNECTION_PAYMENT_API_DISABLED=true
-
-# Disable user-service connection  
-export HOFUND_CONNECTION_USER_SERVICE_DISABLED=1
+HOFUND_CONNECTION_PAYMENT_API_DISABLED=true
 ```
 
-The environment variable format: `HOFUND_CONNECTION_<TARGET>_DISABLED`
-- `<TARGET>` is the uppercase target name with special characters replaced by underscores
-- Values: `true` (case-insensitive) or `1`
+The exact name for each connection is in the startup log. The metric then has the value `-1`, so alerts for broken connections stay quiet. It works for HTTP and queue connections.
 
-### Connection Status Table
+To turn off all metrics, for example in tests, set `hofund.enabled=false`.
 
-Display connection status during application startup:
+## Connection table
+
+Print the state of all connections when the application starts:
 
 ```java
 @Configuration
-public class ConnectionMonitoringConfig {
+public class PrintConnectionsTable {
 
-    private static final Logger log = LoggerFactory.getLogger(ConnectionMonitoringConfig.class);
+    private static final Logger log = LoggerFactory.getLogger(PrintConnectionsTable.class);
 
     @Bean
-    public CommandLineRunner printConnectionsTable(HofundConnectionsTable connectionsTable) {
-        return args -> {
-            log.info("Current connection status:\n{}", connectionsTable.print());
-        };
+    public CommandLineRunner printHofundTable(HofundConnectionsTable table) {
+        return args -> log.info("\n{}", table.print());
     }
 }
 ```
 
-Example output:
-```
-+----------+--------------+----------+----------------------------------------------+---------+------------------+
-| TYPE     | NAME         | STATUS   | URL                                          | VERSION | REQUIRED VERSION |
-+----------+--------------+----------+----------------------------------------------+---------+------------------+
-| DATABASE | primary      | UP       | jdbc:postgresql://localhost:5432/mydb       | N/A     | N/A              |
-| HTTP     | payment-api  | UP       | https://payment-api.example.com/health       | 2.1.0   | 2.0.0            |
-| HTTP     | user-service | DOWN     | http://user-service:8080/health              | UNKNOWN | N/A              |
-| QUEUE    | redis-cache  | UP       | redis://localhost:6379                       | N/A     | N/A              |
-+----------+--------------+----------+----------------------------------------------+---------+------------------+
-```
-
-### Version Validation
-
-Hofund can validate that connected services meet minimum version requirements:
-
-```java
-@Bean
-public SimpleHofundHttpConnection versionSensitiveConnection() {
-    return new SimpleHofundHttpConnection(
-        "critical-api",
-        "https://critical-api.example.com/actuator/health"
-    ).withRequiredVersion("1.5.0");
-}
+```text
++----------+-------------+----------+--------------------------------------------------+---------+------------------+
+| TYPE     | NAME        | STATUS   | URL                                              | VERSION | REQUIRED VERSION |
++----------+-------------+----------+--------------------------------------------------+---------+------------------+
+| QUEUE    | broker      | DOWN     | amqp://broker.example.com:5672                   | N/A     | N/A              |
+| HTTP     | catalog-api | UP       | https://catalog.example.com/actuator/info        | 1.0.0   | 1.0.1            |
+| HTTP     | legacy-api  | INACTIVE | https://legacy.example.com/ping                  | N/A     | N/A              |
+| DATABASE | cart        | UP       | jdbc:postgresql://db.example.com:5432/cart       | N/A     | N/A              |
++----------+-------------+----------+--------------------------------------------------+---------+------------------+
 ```
 
-If the detected version is lower than required, warnings will be logged.
+It saves time after a deployment to a new environment: a wrong address or a closed firewall is visible in the first lines of the log.
 
-### Custom Icons
+## Grafana dashboard
 
-Use custom Grafana icons for visual distinction:
+Download [hofund-dashboard.json](hofund-dashboard.json){ download } and upload it in **Dashboards > New > Import**. Grafana asks for your Prometheus data source. On the graph:
 
-```java
-@Bean 
-public HofundConnection customIconConnection() {
-    HofundConnection connection = new HofundConnection(
-        "special-service",
-        "https://special-service.com/health", 
-        Type.HTTP,
-        new AtomicReference<>(connectionFunction),
-        "Special service with custom icon"
-    );
-    connection.setIcon("cloud");  // Use Grafana's cloud icon
-    return connection;
-}
-```
+- a **green** node works, a **red** one does not respond, a **blue** one is not monitored by hofund, for example a database or an external service
+- the upper number in a node is its current state, the lower one is the share of the last week when it was up
+- a line shows the current state of a connection and the share of the last day when it was up
 
-Available icons: database, file-alt, share-alt, channel-add, cloud, docker, etc.
-See [Grafana Icons](https://developers.grafana.com/ui/latest/index.html?path=/story/iconography-icon--icons-overview) for complete list.
+## Alerts
 
-## Integration Patterns
-
-### Microservices Architecture
-
-```java
-@Configuration
-public class MicroservicesMonitoring {
-    
-    @Bean
-    public SimpleHofundHttpConnection orderService() {
-        return new SimpleHofundHttpConnection("order-service", "http://order-service:8080/actuator/health");
-    }
-    
-    @Bean
-    public SimpleHofundHttpConnection inventoryService() {
-        return new SimpleHofundHttpConnection("inventory-service", "http://inventory-service:8080/actuator/health");
-    }
-    
-    @Bean  
-    public SimpleHofundHttpConnection notificationService() {
-        return new SimpleHofundHttpConnection("notification-service", "http://notification-service:8080/actuator/health");
-    }
-}
-```
-
-### Multi-Environment Configuration
-
-```yaml
-# application-dev.yml
-hofund:
-  info:
-    application:
-      icon: "wrench"  # Development icon
-  connections:
-    external:
-      enabled: false  # Disable external connections in dev
-
----
-# application-prod.yml  
-hofund:
-  info:
-    application:
-      icon: "docker"  # Production icon
-  connections:
-    external:
-      enabled: true
-```
-
-### Service Discovery Integration
-
-```java
-@Configuration
-@EnableDiscoveryClient
-public class ServiceDiscoveryMonitoring {
-    
-    @Autowired
-    private DiscoveryClient discoveryClient;
-    
-    @Bean
-    public List<SimpleHofundHttpConnection> dynamicConnections() {
-        List<SimpleHofundHttpConnection> connections = new ArrayList<>();
-        
-        // Discover services and create connections dynamically
-        discoveryClient.getServices().forEach(serviceName -> {
-            List<ServiceInstance> instances = discoveryClient.getInstances(serviceName);
-            if (!instances.isEmpty()) {
-                ServiceInstance instance = instances.get(0);
-                connections.add(new SimpleHofundHttpConnection(
-                    serviceName,
-                    instance.getUri() + "/actuator/health"
-                ));
-            }
-        });
-        
-        return connections;
-    }
-}
-```
-
-### Circuit Breaker Integration
-
-```java
-@Component
-public class CircuitBreakerHealthCheck extends AbstractHofundBasicHttpConnection {
-    
-    @Autowired
-    private CircuitBreaker circuitBreaker;
-    
-    @Override
-    protected String getTarget() {
-        return "circuit-breaker-service";
-    }
-    
-    @Override
-    protected String getUrl() {
-        return "https://external-service.com/api/health";
-    }
-    
-    @Override
-    protected CheckingStatus getCheckingStatus() {
-        // Don't check if circuit breaker is open
-        return circuitBreaker.getState() == CircuitBreaker.State.OPEN 
-            ? CheckingStatus.INACTIVE 
-            : CheckingStatus.ACTIVE;
-    }
-}
-```
-
-## Monitoring and Visualization
-
-### Prometheus Queries
-
-Useful Prometheus queries for monitoring:
-
-```promql
-# Application uptime
-hofund_info
-
-# Connection status (1=UP, 0=DOWN, -1=INACTIVE)
-hofund_connection
-
-# Git information
-hofund_git_info
-
-# Services that are down
-hofund_connection{} == 0
-
-# Count of healthy connections per application
-sum(hofund_connection{} == 1) by (source)
-
-# Connection availability over time
-avg_over_time(hofund_connection{}[1h])
-```
-
-### Grafana Dashboard Setup
-
-1. Import the provided dashboard: [hofund-node-graph.json](https://github.com/logchange/hofund/raw/master/grafana-dashboards/hofund-node-graph.json)
-2. Configure Prometheus data source
-3. Set up alerts for connection failures
-
-### Alerting Rules
-
-Example Prometheus alerting rules:
-
-```yaml
+```yaml title="Prometheus rules"
 groups:
-  - name: hofund-alerts
+  - name: hofund
     rules:
-      - alert: ServiceDown
-        expr: hofund_connection{} == 0
-        for: 1m
+      - alert: ConnectionDown
+        expr: hofund_connection == 0
+        for: 2m
         labels:
           severity: critical
         annotations:
-          summary: "Service {{ $labels.target }} is down"
-          description: "Connection from {{ $labels.source }} to {{ $labels.target }} has been down for more than 1 minute."
-
-      - alert: ServiceVersionMismatch
-        expr: hofund_connection{detected_version!="UNKNOWN",required_version!="UNKNOWN",detected_version!=required_version} == 1
-        for: 0m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Service version mismatch detected"
-          description: "Service {{ $labels.target }} version {{ $labels.detected_version }} does not match required version {{ $labels.required_version }}"
+          summary: "{{ $labels.source }} cannot reach {{ $labels.target }}"
 ```
 
-This comprehensive usage guide should help you implement Hofund effectively in various scenarios, from simple HTTP monitoring to complex microservices architectures.
+Other useful queries:
+
+```promql
+# versions running now
+count by (application_name, application_version) (hofund_info)
+
+# who depends on payment-api
+hofund_connection{target="payment-api"}
+
+# availability of each connection during the last day, without disabled checks
+avg_over_time((hofund_connection >= 0)[1d:1m])
+```

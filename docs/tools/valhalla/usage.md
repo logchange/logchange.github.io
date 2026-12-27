@@ -1,598 +1,218 @@
-# 📖 Usage Guide
+---
+description: Release types, shared configuration, variables and ready recipes for Maven and Node.js projects released with valhalla.
+---
 
-> GitHub repository: [https://github.com/logchange/valhalla](https://github.com/logchange/valhalla)
+# valhalla Usage Guide
 
-This guide covers advanced usage scenarios, best practices, and common workflows for Valhalla.
+This page assumes that you have the [first release](getting-started.md) behind you.
 
-## Table of Contents
+## Start a release
 
-- [Basic Usage Patterns](#basic-usage-patterns)
-- [Configuration Inheritance](#configuration-inheritance)
-- [Variable System](#variable-system)
-- [Release Types](#release-types)
-- [Common Workflows](#common-workflows)
-- [Integration Examples](#integration-examples)
-- [Best Practices](#best-practices)
-- [Troubleshooting](#troubleshooting)
-
-## Basic Usage Patterns
-
-### 1. Branch-Based Releases (Recommended)
-
-The most common way to trigger releases is through branch naming:
+### From a branch
 
 ```bash
-# Standard release
-git checkout -b release-2.1.0
+git switch -c release-2.1.0
 git push origin release-2.1.0
-
-# Release candidate
-git checkout -b release-2.1.0-RC1
-git push origin release-2.1.0-RC1
-
-# Hotfix release (uses valhalla-hotfix.yml if present)
-git checkout -b release-hotfix-2.0.1
-git push origin release-hotfix-2.0.1
 ```
 
-### 2. Environment Variable Releases
+The version is everything after the prefix, so `release-2.1.0-RC1` releases `2.1.0-RC1`.
 
-For more control or automation from external systems:
+### From a variable in GitLab
 
-```bash
-# In GitLab CI/CD variables or local environment
-export VALHALLA_RELEASE_CMD=release-2.1.0
+Set `VALHALLA_RELEASE_CMD` to the same text you would use as the branch name, for example `release-2.1.0`, when you start a pipeline by hand. It takes precedence over the branch name. The job needs one more rule:
 
-# Then trigger any pipeline
-git commit --allow-empty -m "Trigger release"
-git push origin main
+```yaml title=".gitlab-ci.yml"
+rules:
+  - if: $VALHALLA_RELEASE_CMD =~ /^release-/
 ```
 
-### 3. Manual Execution
+!!! warning "Commits go to the branch on which you start the pipeline"
 
-For testing or local development:
+    If this is the default branch, set `enabled: False` in [`merge_request`](reference.md#merge_request). There is nothing to merge then, and valhalla would fail when creating the merge request.
 
-```bash
-# Using Docker
-export VALHALLA_TOKEN=your_token
-export VALHALLA_RELEASE_CMD=release-1.0.0
-docker run --rm -v $(pwd):/workspace -w /workspace \
-  -e VALHALLA_TOKEN -e VALHALLA_RELEASE_CMD \
-  logchange/valhalla:1.3.0
+### With the version taken from the project
 
-# Using Python directly
-export VALHALLA_TOKEN=your_token
-export VALHALLA_RELEASE_CMD=release-1.0.0
-python -m valhalla
-```
-
-## Configuration Inheritance
-
-Valhalla supports configuration inheritance to manage multiple repositories efficiently.
-
-### Parent Configuration (valhalla-base.yml)
+Let valhalla read the version instead of typing it. Push a branch named just `release-` and add to `valhalla.yml`:
 
 ```yaml
-# Shared configuration for all projects
-variables:
-  COMPANY_NAME: "Your Company"
-  NOTIFICATION_SLACK: "#releases"
+version:
+  from_command: "mvn help:evaluate -Dexpression=project.version -q -DforceStdout | sed 's/-SNAPSHOT//'"
+```
+
+## Release types
+
+Each file that matches `valhalla-<type>.yml` is a separate process with its own branch prefix:
+
+| File | Branch |
+|------|--------|
+| `valhalla.yml` | `release-2.1.0` |
+| `valhalla-hotfix.yml` | `release-hotfix-2.0.1` |
+| `valhalla-preview.yml` | `release-preview-2.2.0` |
+
+A hotfix that skips preparing the next version and goes to its own target branch:
+
+```yaml title="valhalla-hotfix.yml"
+git_host: gitlab
 
 commit_before_release:
-  enabled: true
-  username: "Release Bot"
-  email: "releases@company.com"
-  msg: "🚀 Preparing release {VERSION}"
+  enabled: True
+  msg: "Hotfix {VERSION}"
+  before:
+    - npm version {VERSION} --no-git-tag-version
 
 release:
   description:
-    from_command: "echo 'Release {VERSION} by {COMPANY_NAME}'"
+    from_command: "cat hotfix-notes.md"
 
 merge_request:
-  enabled: true
-  title: "📦 Release {VERSION}"
-  description: |
-    ## Release {VERSION}
-    
-    This automated release was created by Valhalla.
-    
-    **Changes:**
-    - See commit history for details
-    
-    **Notification:** {NOTIFICATION_SLACK}
+  enabled: True
+  title: "Hotfix {VERSION}"
+  target_branch: production
 ```
 
-### Child Configuration (valhalla.yml)
+In a monorepo use the same mechanism per component: `valhalla-frontend.yml` starts with `release-frontend-1.2.3`.
 
-```yaml
-# Project-specific configuration
+## Configuration inheritance
+
+Keep the common part in one file and point to it from every repository:
+
+```yaml title="valhalla-base.yml in a shared repository"
+git_host: gitlab
+
+commit_before_release:
+  enabled: True
+  msg: "Release {VERSION} of {PROJECT}"
+  before:
+    - logchange release --versionToRelease {VERSION}
+
+release:
+  description:
+    from_command: "cat changelog/v{VERSION}/version-summary.md"
+```
+
+```yaml title="valhalla.yml in a project"
 extends:
   - https://raw.githubusercontent.com/company/configs/main/valhalla-base.yml
 
 variables:
-  PROJECT_TYPE: "microservice"
-  
-commit_before_release:
-  before:
-    - mvn versions:set -DnewVersion={VERSION}
-    - mvn clean package -DskipTests
-    - echo "Built {PROJECT_TYPE} version {VERSION}" > build-info.txt
-
-release:
-  description:
-    from_command: "cat CHANGELOG.md | head -50"
-  assets:
-    links:
-      - name: "JAR File"
-        url: "https://nexus.company.com/repository/releases/com/company/app/{VERSION}/app-{VERSION}.jar"
-        link_type: package
+  PROJECT: "billing"
 ```
 
-## Variable System
+Rules:
 
-Valhalla provides a powerful variable substitution system with hierarchy support.
+- You can extend from one URL, and the parent's own `extends` is ignored.
+- Values from the project replace values from the parent.
+- Lists are replaced, not joined. If the project defines `before`, the parent's commands do not run.
 
-### Variable Hierarchy (Most to Least Important)
+## Variable system
 
-1. **Predefined Variables** (cannot be overridden)
-2. **Custom Variables** (defined in `valhalla.yml`)
-3. **Environment Variables** (from system/CI)
+Write a variable as `{NAME}`. valhalla looks for it in this order:
 
-### Predefined Variables
-
-```yaml
-# Available in all string contexts
-variables_example:
-  version_info: "{VERSION}"           # e.g., "2.1.0"
-  major_version: "{VERSION_MAJOR}"    # e.g., "2"
-  minor_version: "{VERSION_MINOR}"    # e.g., "1"  
-  patch_version: "{VERSION_PATCH}"    # e.g., "0"
-  slug_version: "{VERSION_SLUG}"      # e.g., "2-1-0" (URL-safe)
-  token: "{VALHALLA_TOKEN}"           # Your GitLab token
-```
-
-### Custom Variables
+1. [Predefined variables](reference.md#predefined-variables), such as `{VERSION}`
+2. Your own, from `variables`
+3. Environment variables, including the ones from GitLab CI/CD and GitHub Actions
 
 ```yaml
 variables:
-  PROJECT_NAME: "My Amazing App"
-  DOCKER_REGISTRY: "registry.company.com"
-  MAINTAINER: "team-backend@company.com"
-  BUILD_DATE: "{CI_COMMIT_TIMESTAMP}"  # GitLab CI variable
+  CHART: "charts/shop"
 
 commit_before_release:
-  before:
-    - echo "Building {PROJECT_NAME} version {VERSION}"
-    - docker build -t {DOCKER_REGISTRY}/{PROJECT_NAME}:{VERSION} .
-    - docker push {DOCKER_REGISTRY}/{PROJECT_NAME}:{VERSION}
-
-release:
-  description:
-    from_command: |
-      echo "## {PROJECT_NAME} {VERSION}
-      
-      **Build Date:** {BUILD_DATE}
-      **Maintainer:** {MAINTAINER}
-      **Docker Image:** {DOCKER_REGISTRY}/{PROJECT_NAME}:{VERSION}"
-```
-
-### Environment Variables
-
-Use any environment variable from your system or CI/CD:
-
-```yaml
-commit_before_release:
-  before:
-    # GitLab CI variables
-    - echo "Pipeline: {CI_PIPELINE_ID}"
-    - echo "Commit: {CI_COMMIT_SHA}"
-    - echo "User: {GITLAB_USER_NAME}"
-    
-    # Custom environment variables
-    - echo "Deployment target: {DEPLOY_ENVIRONMENT}"
-    - curl -X POST "{SLACK_WEBHOOK_URL}" -d '{"text":"Releasing {VERSION}"}'
-```
-
-## Release Types
-
-Valhalla supports multiple release configurations for different workflows.
-
-### Standard Release (valhalla.yml)
-
-```yaml
-git_host: gitlab
-
-commit_before_release:
-  enabled: true
-  username: "Release Bot"
-  email: "releases@company.com"
-  msg: "Prepare release {VERSION}"
-  before:
-    - npm version {VERSION} --no-git-tag-version
-    - npm run build
-    - npm run test
-
-release:
-  description:
-    from_command: "npm run changelog:generate"
-  milestones:
-    - "v{VERSION_MAJOR}.{VERSION_MINOR}"
-    - "Sprint {CI_COMMIT_TIMESTAMP}"
-
-commit_after_release:
-  enabled: true
-  username: "Release Bot"  
-  email: "releases@company.com"
-  msg: "Prepare next development iteration"
-  before:
-    - npm version patch --no-git-tag-version
-    - git add package.json
-
-merge_request:
-  enabled: true
-  title: "Release {VERSION}"
-  reviewers:
-    - "tech-lead"
-    - "product-owner"
-```
-
-### Hotfix Release (valhalla-hotfix.yml)
-
-```yaml
-git_host: gitlab
-
-# Simplified hotfix process - no development iteration prep
-commit_before_release:
-  enabled: true
-  username: "Hotfix Bot"
-  email: "hotfix@company.com"
-  msg: "🔥 Hotfix {VERSION}"
-  before:
-    - npm version {VERSION} --no-git-tag-version
-    - npm run build
-    - npm run test:critical
-
-release:
-  description:
-    from_command: "echo '🔥 Critical hotfix {VERSION}' && cat HOTFIX_NOTES.md"
-  
-# No commit_after_release for hotfixes
-
-merge_request:
-  enabled: true
-  title: "🔥 HOTFIX {VERSION}"
-  target_branch: "main"  # Merge directly to main
-  description: "Critical hotfix - requires immediate review"
-  reviewers:
-    - "tech-lead"
-    - "ops-team"
-```
-
-### Preview Release (valhalla-preview.yml)
-
-```yaml
-git_host: gitlab
-
-commit_before_release:
-  enabled: true
-  username: "Preview Bot"
-  email: "preview@company.com"
-  msg: "Preview release {VERSION}"
-  before:
-    - docker build -t preview-app:{VERSION} .
-    - docker push preview-registry/app:{VERSION}
-    - kubectl apply -f preview-deployment.yml
-
-release:
-  description:
-    from_command: "echo 'Preview deployment {VERSION}' && kubectl get pods -l app=preview-{VERSION_SLUG}"
-
-# No merge request for preview releases
-merge_request:
-  enabled: false
-```
-
-## Common Workflows
-
-### Maven Project Workflow
-
-```yaml
-git_host: gitlab
-
-variables:
-  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
-
-commit_before_release:
-  enabled: true
-  username: "Maven Release Bot"
-  email: "maven-releases@company.com"
-  msg: "Maven release {VERSION}"
-  before:
-    - mvn versions:set -DnewVersion={VERSION} -DgenerateBackupPoms=false
-    - mvn clean compile test
-    - mvn javadoc:javadoc
-    - mvn package -DskipTests
-
-release:
-  description:
-    from_command: "mvn org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.description -q -DforceStdout"
-  assets:
-    links:
-      - name: "JAR File"
-        url: "https://nexus.company.com/repository/releases/com/company/{CI_PROJECT_NAME}/{VERSION}/{CI_PROJECT_NAME}-{VERSION}.jar"
-        link_type: package
-      - name: "Javadoc"
-        url: "https://nexus.company.com/repository/releases/com/company/{CI_PROJECT_NAME}/{VERSION}/{CI_PROJECT_NAME}-{VERSION}-javadoc.jar"
-        link_type: other
-
-commit_after_release:
-  enabled: true
-  username: "Maven Release Bot"
-  email: "maven-releases@company.com"  
-  msg: "Prepare for next development iteration"
-  before:
-    - mvn versions:set -DnewVersion={VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH_NEXT}-SNAPSHOT -DgenerateBackupPoms=false
-```
-
-### Node.js Project Workflow
-
-```yaml
-git_host: gitlab
-
-variables:
-  NODE_VERSION: "18"
-  NPM_REGISTRY: "https://npm.company.com"
-
-commit_before_release:
-  enabled: true
-  username: "NPM Release Bot"
-  email: "npm-releases@company.com"
+  enabled: True
   msg: "Release {VERSION}"
   before:
-    - npm ci
+    - "sed -i 's/^version:.*/version: {VERSION}/' {CHART}/Chart.yaml"
+```
+
+An unknown variable stays in the text as it is, for example `{TYPO}`.
+
+!!! danger "Write secrets as `$NAME`, not `{NAME}`"
+
+    When a command fails, valhalla puts it into a comment in the pull request, with the values of all `{NAME}` variables. Only `VALHALLA_TOKEN` is masked. Bash reads `$NAME` by itself, so the comment contains just the name. `${NAME}` is not safe, because valhalla replaces the `{NAME}` inside it.
+
+## Recipes
+
+### Maven with logchange
+
+This is how [logchange](https://github.com/logchange/logchange/blob/main/valhalla.yml) is released. The second commit sets the next `-SNAPSHOT` version:
+
+```yaml title="valhalla.yml"
+git_host: github
+
+commit_before_release:
+  enabled: True
+  msg: "Preparation for releasing version {VERSION}"
+  before:
+    - mvn versions:set -DnewVersion={VERSION}
+    - mvn versions:commit
+    - logchange release --versionToRelease {VERSION}
+
+release:
+  description:
+    from_command: "cat changelog/v{VERSION}/version-summary.md"
+
+commit_after_release:
+  enabled: True
+  msg: "[CI SKIP] Preparation for next release iteration"
+  before:
+    - mvn build-helper:parse-version versions:set -DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion}-SNAPSHOT versions:commit
+
+merge_request:
+  enabled: True
+  title: "Releasing version {VERSION} and preparation for next iteration"
+```
+
+### Node.js
+
+The image contains Node.js, npm and pnpm:
+
+```yaml title="valhalla.yml"
+git_host: gitlab
+
+commit_before_release:
+  enabled: True
+  msg: "Release {VERSION}"
+  before:
     - npm version {VERSION} --no-git-tag-version
-    - npm run build
-    - npm run test
-    - npm pack
 
-release:
-  description:
-    from_command: "node -p 'require(\"./package.json\").description + \" - Version \" + require(\"./package.json\").version'"
-  assets:
-    links:
-      - name: "NPM Package"  
-        url: "{NPM_REGISTRY}/@company/{CI_PROJECT_NAME}/-/{CI_PROJECT_NAME}-{VERSION}.tgz"
-        link_type: package
-
-commit_after_release:
-  enabled: true
-  username: "NPM Release Bot"
-  email: "npm-releases@company.com"
-  msg: "Bump version for next development cycle"
-  before:
-    - npm version prerelease --preid=dev --no-git-tag-version
-```
-
-### Docker Image Workflow
-
-```yaml
-git_host: gitlab
-
-variables:
-  DOCKER_REGISTRY: "registry.company.com"
-  IMAGE_NAME: "{CI_PROJECT_NAME}"
-
-commit_before_release:
-  enabled: true
-  username: "Docker Release Bot"
-  email: "docker-releases@company.com"
-  msg: "Build Docker image {VERSION}"
-  before:
-    - echo "{VERSION}" > VERSION
-    - docker build -t {DOCKER_REGISTRY}/{IMAGE_NAME}:{VERSION} .
-    - docker build -t {DOCKER_REGISTRY}/{IMAGE_NAME}:latest .
-    - docker push {DOCKER_REGISTRY}/{IMAGE_NAME}:{VERSION}
-    - docker push {DOCKER_REGISTRY}/{IMAGE_NAME}:latest
-
-release:
-  description:
-    from_command: "echo 'Docker image {DOCKER_REGISTRY}/{IMAGE_NAME}:{VERSION}' && docker inspect {DOCKER_REGISTRY}/{IMAGE_NAME}:{VERSION} --format='{{.Config.Labels}}'"
-  assets:
-    links:
-      - name: "Docker Image"
-        url: "https://registry.company.com/v2/{IMAGE_NAME}/tags/list"
-        link_type: image
-```
-
-## Integration Examples
-
-### Slack Notifications
-
-```yaml
-variables:
-  SLACK_WEBHOOK: "https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK"
-  SLACK_CHANNEL: "#releases"
-
-commit_before_release:
-  before:
-    - |
-      curl -X POST "{SLACK_WEBHOOK}" \
-      -H 'Content-type: application/json' \
-      --data '{
-        "channel": "{SLACK_CHANNEL}",
-        "text": "🚀 Starting release {VERSION} for {CI_PROJECT_NAME}",
-        "username": "Valhalla Bot"
-      }'
-
-commit_after_release:
-  before:
-    - |
-      curl -X POST "{SLACK_WEBHOOK}" \
-      -H 'Content-type: application/json' \
-      --data '{
-        "channel": "{SLACK_CHANNEL}",
-        "text": "✅ Release {VERSION} completed for {CI_PROJECT_NAME}",
-        "username": "Valhalla Bot"
-      }'
-```
-
-### Jira Integration
-
-```yaml
-variables:
-  JIRA_URL: "https://company.atlassian.net"
-  JIRA_PROJECT: "PROJ"
-
-commit_before_release:
-  before:
-    - |
-      curl -X POST "{JIRA_URL}/rest/api/3/version" \
-      -H "Authorization: Bearer {JIRA_TOKEN}" \
-      -H "Content-Type: application/json" \
-      --data '{
-        "name": "{VERSION}",
-        "projectId": "{JIRA_PROJECT_ID}",
-        "released": true,
-        "releaseDate": "{CI_COMMIT_TIMESTAMP}"
-      }'
-```
-
-### Database Migration
-
-```yaml
-commit_before_release:
-  before:
-    - echo "Running database migrations for {VERSION}"
-    - flyway -url=jdbc:postgresql://{DB_HOST}/prod -user={DB_USER} -password={DB_PASS} migrate
-    - echo "Database migration completed"
-```
-
-## Best Practices
-
-### 1. Configuration Management
-
-- **Use inheritance** for shared configurations across repositories
-- **Keep secrets in CI/CD variables**, not in configuration files
-- **Version your configuration** alongside your code
-- **Test configurations** in non-production environments first
-
-### 2. Branch Management
-
-- **Use consistent branch naming**: `release-*`, `release-hotfix-*`
-- **Protect release branches** with merge request requirements
-- **Clean up release branches** after successful releases
-- **Use semantic versioning** for predictable releases
-
-### 3. Release Notes
-
-- **Automate changelog generation** using commit messages or external tools
-- **Include migration notes** and breaking changes
-- **Link to documentation** and deployment guides
-- **Mention contributors** and acknowledgments
-
-### 4. Asset Management
-
-- **Upload relevant assets** (binaries, documentation, images)
-- **Use descriptive names** and organize by type
-- **Include checksums** for verification
-- **Set proper permissions** for sensitive assets
-
-### 5. Testing and Validation
-
-- **Run comprehensive tests** before release creation
-- **Validate configuration** in staging environments
-- **Test rollback procedures** regularly
-- **Monitor release success** with health checks
-
-## Troubleshooting
-
-### Common Issues
-
-#### "No version to release found"
-
-**Cause:** Branch name doesn't match expected pattern or `VALHALLA_RELEASE_CMD` not set.
-
-**Solution:**
-```bash
-# Ensure branch name follows pattern
-git branch -m my-branch release-1.2.3
-
-# Or use environment variable
-export VALHALLA_RELEASE_CMD=release-1.2.3
-```
-
-#### "Authentication failed"
-
-**Cause:** `VALHALLA_TOKEN` missing or invalid.
-
-**Solution:**
-```bash
-# Check token is set
-echo $VALHALLA_TOKEN
-
-# Verify token has correct permissions (api, write_repository)
-# Regenerate token if necessary
-```
-
-#### "Configuration file not found"
-
-**Cause:** No `valhalla.yml` file in repository root.
-
-**Solution:**
-```bash
-# Create basic configuration
-cat > valhalla.yml << EOF
-git_host: gitlab
 release:
   description:
     from_command: "echo 'Release {VERSION}'"
-EOF
 ```
 
-#### "Commit failed"
+### Attach files to a GitHub release
 
-**Cause:** Git configuration missing or repository in dirty state.
-
-**Solution:**
-```bash
-# Check git configuration
-git config user.name
-git config user.email
-
-# Clean repository
-git status
-git stash  # if needed
-```
-
-### Debug Mode
-
-Enable detailed logging by setting environment variables:
-
-```bash
-export VALHALLA_DEBUG=true
-export VALHALLA_LOG_LEVEL=DEBUG
-
-# Run with verbose output
-docker run --rm -e VALHALLA_DEBUG -e VALHALLA_LOG_LEVEL \
-  -v $(pwd):/workspace -w /workspace \
-  logchange/valhalla:1.3.0
-```
-
-### Dry Run Mode
-
-Test configuration without making actual changes:
-
-```bash
-# Add to valhalla.yml
-variables:
-  DRY_RUN: "true"
-
+```yaml
 commit_before_release:
+  enabled: True
+  msg: "Release {VERSION}"
   before:
-    - echo "DRY RUN: Would execute commands here"
-    - if [ "{DRY_RUN}" = "true" ]; then echo "Skipping actual changes"; exit 0; fi
+    - ./build.sh {VERSION}
+
+release:
+  description:
+    from_command: "echo 'Release {VERSION}'"
+  assets:
+    files:
+      - "dist/*.zip"
 ```
 
----
+Add `dist/` to `.gitignore`, otherwise the files are committed too.
 
-For more advanced scenarios and troubleshooting, check the [FAQ](faq.md) or visit the [GitHub Issues](https://github.com/logchange/valhalla/issues) page.
+### Notify a chat
+
+```yaml
+commit_after_release:
+  enabled: True
+  msg: "Release {VERSION} finished"
+  before:
+    - 'wget -q -O /dev/null --header "Content-Type: application/json" --post-data "{\"text\": \"Released {VERSION}\"}" "$CHAT_WEBHOOK_URL"'
+```
+
+`CHAT_WEBHOOK_URL` is a masked CI variable in this example. In GitHub Actions pass it to the job in `env`. The image has `wget`, but not `curl`.
+
+## Good to know
+
+- **What is in the image.** Bash, Git with LFS, `wget`, Maven on Java 8, Node.js, npm, pnpm, Python 3 and the logchange CLI. There is no Docker. If a step needs something else, build your own image on top of `logchange/valhalla` or do the work in another job.
+- **What gets committed.** All new and changed files that are not in `.gitignore`. Add build output and caches there, also `.m2/`.
+- **Each command is a separate shell.** `cd` does not carry over to the next line. Join commands with `&&` or use a multi-line block.
+- **A failing command in `before` stops the release.** Nothing after it runs. A failing `from_command` in `release.description` does not: the release is created with an empty description.

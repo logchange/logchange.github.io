@@ -1,224 +1,100 @@
-# logchange Documentation
-
-> GitHub repository: [https://github.com/logchange/logchange](https://github.com/logchange/logchange)
-
-<p align="center">
-  <img src="https://user-images.githubusercontent.com/25181517/138590008-f98457b3-602a-4af5-9b28-0c499fe7e378.png" />
-</p>
-
-<p align="center">
-    <a href="https://github.com/logchange/logchange/graphs/contributors">
-        <img src="https://img.shields.io/github/contributors/logchange/logchange" alt="Contributors"/></a>
-    <a href="https://github.com/logchange/logchange/pulse">
-        <img src="https://img.shields.io/github/commit-activity/m/logchange/logchange" alt="Activity"/></a>
-    <a href="https://hub.docker.com/repository/docker/logchange/logchange/">
-        <img src="https://img.shields.io/docker/v/logchange/logchange?sort=semver&color=green&label=DockerHub" alt="DockerHub"/></a>
-    <a href="https://hub.docker.com/repository/docker/logchange/logchange/">
-        <img src="https://img.shields.io/docker/pulls/logchange/logchange" alt="DockerHub Pulls"/></a>
-    <a href="https://central.sonatype.com/artifact/dev.logchange/logchange-maven-plugin">
-        <img src="https://img.shields.io/maven-central/v/dev.logchange/logchange-maven-plugin.svg?label=Maven%20Central" alt="Maven Central"/></a>
-    <a href="https://codecov.io/gh/logchange/logchange">
-        <img src="https://codecov.io/gh/logchange/logchange/graph/badge.svg?token=SP3V6ZQ039" alt="codecov"/></a>
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/logchange/logchange/refs/heads/main/logchange.gif" alt="logchange in action"/>
-</p>
-
-## Welcome to logchange! 🌳
-
-logchange is a powerful tool that revolutionizes changelog management by solving common problems like merge conflicts and forgotten entries. Instead of editing `CHANGELOG.md` directly, you create individual YAML files for each change, and logchange generates your final changelog during release.
-
-### 🚀 Key Benefits
-
-- **🪓 Eliminate merge conflicts** - No more conflicts when multiple developers update the same changelog file
-- **🌲 Automated changelog generation** - Generate beautiful changelogs during your release process
-- **📜 Perfect release notes** - Create reliable release notes automatically from your changelog entries
-- **🔧 Multiple distribution options** - Available as CLI, Maven Plugin, and Gradle Plugin
-
-## 📖 Documentation
-
-### Quick Start
-- **[Getting Started Guide](getting-started.md)** - New to logchange? Start here!
-    - Installation options (CLI, Maven, Gradle)
-    - Project initialization
-    - Creating your first changelog entry
-    - Basic workflow
-
-### Core Documentation
-- **[Usage Guide](usage.md)** - Comprehensive usage instructions
-    - Detailed workflow explanations
-    - YAML entry format and examples
-    - Advanced features and configuration
-    - CI/CD integration patterns
-
-- **[Templating with Jinja](templates.md)** - How to customize outputs with templates
-
-- **[FAQ](faq.md)** - Frequently asked questions
-    - Common issues and solutions
-    - Best practices and recommendations
-    - Troubleshooting guide
-    - Migration strategies
-
-- **[Reference Documentation](reference.md)** - Complete technical reference
-        - All CLI commands and options
-    - Maven Plugin goals and configuration
-    - Gradle Plugin tasks
-    - YAML format specification
-    - Configuration options
-    - Template system
-
-### Project Information
-- **[README](README.md)** - Project overview and basic usage
-- **[CHANGELOG](CHANGELOG.md)** - Project changelog (generated with logchange!)
-
-## 🏃 Quick Start
-
-### Choose Your Installation Method
-
-| Method     | Best For             | Installation                           |
-|------------|----------------------|----------------------------------------|
-| **CLI**    | Any project type     | `brew install logchange/tap/logchange` |
-| **Maven**  | Java/Maven projects  | Add plugin to `pom.xml`                |
-| **Gradle** | Java/Gradle projects | Add plugin to `build.gradle`           |
-
-### 30-Second Setup
-
-1. **Initialize your project:**
-```bash
-# CLI
-logchange init
-
-# Maven
-mvn logchange:init
-
-# Gradle
-./gradlew logchangeInit
-```
-
-2. **Create your first entry:**
-   ```bash
-   # Interactive mode (recommended)
-   logchange add
-   mvn logchange:add
-   ./gradlew logchangeAdd
-   ```
-
-3. **Generate your changelog:**
-   ```bash
-   logchange generate
-   mvn logchange:generate
-   ./gradlew logchangeGenerate
-   ```
-
-## 🛠️ Installation Options
-
-### CLI (Universal)
-Works with any project regardless of technology:
-
-```bash
-# Homebrew (macOS/Linux)
-brew install logchange/tap/logchange
-
-# Docker
-docker pull logchange/logchange
-
-# Direct download
-# Visit GitHub Releases for binary downloads
-```
-
-### Maven Plugin
-Perfect for Java projects using Maven:
-
-```xml
-<plugin>
-    <groupId>dev.logchange</groupId>
-    <artifactId>logchange-maven-plugin</artifactId>
-    <version>X.X.X</version> <!-- https://central.sonatype.com/artifact/dev.logchange/logchange-maven-plugin -->
-</plugin>
-```
-
-### Gradle Plugin
-Ideal for Java projects using Gradle:
-
-```groovy
-plugins {
-    id 'dev.logchange' version 'X.X.X' // https://central.sonatype.com/artifact/dev.logchange/dev.logchange.gradle.plugin
-}
-```
-
-## 📝 Basic Workflow
-
-1. **Development Phase**: Create YAML entries for your changes
-   ```yaml
-   title: Add user authentication feature
-   authors:
-     - name: Your Name
-       nick: yourhandle
-       url: https://github.com/yourhandle
-   type: added
-   ```
-
-2. **Review Phase**: Validate entries before merging
-   ```bash
-   logchange lint  # or mvn logchange:lint
-   ```
-
-3. **Release Phase**: Generate changelog and create release
-   ```bash
-   logchange release --versionToRelease 1.2.0
-   # or mvn logchange:release
-   ```
-
-## 🎯 Key Features
-
-### Entry Types
-- `added` - New features
-- `changed` - Changes to existing functionality  
-- `deprecated` - Features that will be removed
-- `removed` - Features that were removed
-- `fixed` - Bug fixes
-- `security` - Security fixes
-- `dependency_update` - Dependency updates
-- `other` - Other changes
-
-### Advanced Features
-- **Multi-version development** with dedicated unreleased directories
-- **Module support** for organizing changes by project components
-- **Configuration tracking** for deployment-related changes
-- **Template customization** for personalized changelog formats
-- **Project aggregation** for multi-repository changelog generation
-- **Archive management** for historical changelog data
-
-## 🌟 Example Projects
-
-See logchange in action:
-- [logchange itself](https://github.com/logchange/logchange/blob/main/CHANGELOG.md)
-- [Hofund project](https://github.com/logchange/hofund/blob/master/CHANGELOG.md)
-
-## 🤝 Contributing
-
-We welcome contributions! Here's how you can help:
-- 🐛 [Report bugs](https://github.com/logchange/logchange/issues)
-- 💡 [Request features](https://github.com/logchange/logchange/issues)
-- 📖 Improve documentation
-- 💻 Submit code changes
-
-## 🆘 Need Help?
-
-- 📖 Check our comprehensive [FAQ](faq.md)
-- 🔍 Browse the [Reference Documentation](reference.md)
-- 💬 [Start a discussion](https://github.com/logchange/logchange/discussions)
-- 🐛 [Open an issue](https://github.com/logchange/logchange/issues)
-
-## 📜 Standards and References
-
-logchange follows the principles of [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) with enhancements based on real-world experience across various project types.
-
-The merge conflict problem with traditional `CHANGELOG.md` files has been documented by [GitLab](https://about.gitlab.com/blog/2018/07/03/solving-gitlabs-changelog-conflict-crisis/), and logchange provides an elegant solution to this widespread issue.
-
+---
+title: logchange
+description: Keep a changelog without merge conflicts. Every change is a small YAML file, and CHANGELOG.md and release notes are generated from them.
 ---
 
-**🌟 Don't forget to star the [logchange repository](https://github.com/logchange/logchange) if you find it helpful!**
+# 🪵 logchange
 
-*Made with 🌳 by the logchange team*
+**A changelog your team will really keep, because it never conflicts and nobody has to write it in a hurry on release day.**
+
+<p>
+  <a href="https://github.com/logchange/logchange"><img src="https://img.shields.io/github/stars/logchange/logchange" alt="GitHub stars"/></a>
+  <a href="https://github.com/logchange/logchange/releases"><img src="https://img.shields.io/github/v/release/logchange/logchange" alt="Latest release"/></a>
+  <a href="https://hub.docker.com/r/logchange/logchange"><img src="https://img.shields.io/docker/pulls/logchange/logchange" alt="Docker pulls"/></a>
+</p>
+
+![logchange adding an entry in the terminal](https://raw.githubusercontent.com/logchange/logchange/refs/heads/main/logchange.gif){ loading=lazy }
+
+[Add it to your project](getting-started.md){ .md-button .md-button--primary }
+[Use it for automatic releases](../../together.md){ .md-button }
+
+## How it works
+
+1. Each change gets its own file in `changelog/unreleased/`, written together with the code and reviewed in the same pull request.
+2. `logchange release` moves the files to `changelog/v1.4.0/` and builds `CHANGELOG.md`.
+3. The same command writes `version-summary.md`, ready to use as the description of a GitHub or GitLab release.
+
+=== "What you write"
+
+    ```yaml title="changelog/unreleased/oauth-login.yml"
+    title: Sign in with Google and GitHub
+    authors:
+      - name: Anna
+        nick: anna-dev
+        url: https://github.com/anna-dev
+    type: added
+    merge_requests:
+      - 128
+    issues:
+      - 97
+    important_notes:
+      - Set OAUTH_CLIENT_ID before upgrading
+    configurations:
+      - type: environment variable
+        action: add
+        key: OAUTH_CLIENT_ID
+        default_value: ""
+        description: OAuth client identifier
+    ```
+
+=== "What your users read"
+
+    ```markdown title="CHANGELOG.md"
+    [1.4.0] - 2026-12-27
+    --------------------
+
+    ### Important notes
+
+    - Set OAUTH_CLIENT_ID before upgrading
+
+    ### Added (1 change)
+
+    - Sign in with Google and GitHub !128 #97 ([Anna](https://github.com/anna-dev) @anna-dev)
+
+    ### Configuration changes
+
+    | Type: environment variable                                                                                    |
+    | ------------------------------------------------------------------------------------------------------------- |
+    | <ul><li>Added `OAUTH_CLIENT_ID` with default value: ``</li><li>Description: OAuth client identifier</li></ul> |
+    ```
+
+## What you get
+
+- **No conflicts.** Two pull requests never touch the same changelog line.
+- **No surprises for operations.** New environment variables and upgrade steps have their own fields, so they do not get lost in a commit message.
+- **Checked in CI.** `logchange lint` fails the build when an entry is broken.
+- **Any stack.** One binary for Linux (x64), macOS and Windows, a Docker image, and plugins for Maven and Gradle.
+- **Your format.** Change labels and entry types, or generate HTML and other files with [Jinja templates](templates.md).
+- **Many repositories, one summary.** `logchange aggregate` joins the notes of several projects for one version into a single summary.
+
+## Who uses it
+
+- [Apache Solr](https://github.com/apache/solr/blob/main/dev-docs/changelog.adoc) replaced its single `CHANGES.txt` with logchange entries. Version 10.0.0 has [267 of them](https://github.com/apache/solr/tree/main/changelog/v10.0.0).
+- [Kroxylicious](https://github.com/kroxylicious/kroxylicious/blob/main/DEV_GUIDE.md) generates `CHANGELOG.md` on release and rejects pull requests that edit it by hand.
+- We use it for [logchange](https://github.com/logchange/logchange/blob/main/CHANGELOG.md) and [hofund](https://github.com/logchange/hofund/blob/master/CHANGELOG.md).
+
+Using it too? [Tell us](https://github.com/logchange/logchange/issues) and we will add your project here.
+
+## Is it for you?
+
+| Choose logchange when | Choose something else when |
+|-----------------------|----------------------------|
+| people read your changelog: users, support, operations | commit messages are enough for your readers |
+| several people work on one repository | you work alone and conflicts do not happen |
+| you want changes described by the person who made them | you want notes generated from commits, with no extra file |
+
+## Next step
+
+[Getting Started](getting-started.md) takes you from an empty project to the first generated changelog. Later, look into the [Usage Guide](usage.md), the [Reference](reference.md) and the [FAQ](faq.md).
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). GitLab described [the same conflict problem](https://about.gitlab.com/blog/2018/07/03/solving-gitlabs-changelog-conflict-crisis/) in its own changelog.

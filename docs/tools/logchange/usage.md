@@ -1,23 +1,10 @@
-# Usage Guide
+---
+description: Daily work with logchange. Write entries, check them in CI, release versions, change labels and join release notes of many projects.
+---
 
-> GitHub repository: [https://github.com/logchange/logchange](https://github.com/logchange/logchange)
+# logchange Usage Guide
 
-This comprehensive guide covers detailed usage patterns, advanced features, and best practices for logchange.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/logchange/logchange/refs/heads/main/logchange.gif" alt="logchange in action"/>
-</p>
-
-## Table of Contents
-
-- [Basic Workflow](#basic-workflow)
-- [YAML Entry Format](#yaml-entry-format)
-- [Configuration](#configuration)
-- [Advanced Features](#advanced-features)
-- [Multi-Version Development](#multi-version-development)
-- [CI/CD Integration](#cicd-integration)
-- [Templates and Customization](#templates-and-customization)
-- [Best Practices](#best-practices)
+Examples use the CLI. The same commands work in [Docker, Maven and Gradle](getting-started.md): `logchange lint` is `mvn logchange:lint` and `./gradlew logchangeLint`.
 
 ## Basic Workflow
 
@@ -27,10 +14,10 @@ During development, create changelog entries for each significant change:
 
 ```bash
 # Interactive entry creation (recommended)
-mvn logchange:add
+logchange add
 
 # Or create manually
-touch changelog/unreleased/001-new-feature.yml
+touch changelog/unreleased/new-feature.yml
 ```
 
 ### 2. Review Phase
@@ -39,7 +26,7 @@ Validate your entries before merging:
 
 ```bash
 # Check syntax and structure
-mvn logchange:lint
+logchange lint
 ```
 
 ### 3. Release Phase
@@ -48,7 +35,7 @@ When ready to release:
 
 ```bash
 # Create release and generate changelog
-mvn logchange:release
+logchange release --versionToRelease 1.4.0
 ```
 
 ## YAML Entry Format
@@ -118,8 +105,8 @@ configurations:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `title` | ✅ | Brief description of the change |
-| `authors` | ✅ | List of contributors |
 | `type` | ✅ | Change category |
+| `authors` | ❌ | List of contributors |
 | `modules` | ❌ | Affected project modules |
 | `merge_requests` | ❌ | Related MR/PR numbers |
 | `issues` | ❌ | Related issue numbers |
@@ -131,14 +118,14 @@ configurations:
 
 ### logchange-config.yml
 
-Create `changelog/logchange-config.yml` to customize behavior:
+`logchange init` creates `changelog/logchange-config.yml`. You can change everything in it, or remove what you do not need:
 
 ```yaml
 # This file configures logchange tool 🌳 🪓 => 🪵 
 changelog:
   heading: "Custom heading for your changelog"
   
-  # Custom entry types (overrides defaults)
+  # Custom entry types. They replace the default ones, so list all types you want to use
   entryTypes:
     - key: feature
       order: 1
@@ -158,8 +145,6 @@ changelog:
         bugfix: "🐛 Bug Fixes" 
         improvement: "🔧 Improvements"
         breaking: "💥 Breaking Changes"
-        security: "🔒 Security"
-        dependency_update: "📦 Dependencies"
       number_of_changes:
         singular: "change"
         plural: "changes"
@@ -177,6 +162,10 @@ changelog:
   templates:
     entry: "${prefix}${title} ${merge_requests} ${issues} ${links} ${authors}"
     author: "([${name}](${url}) @${nick})"
+
+# Set to false to create entries without the comment at the top (since 1.19.16)
+entry:
+  banner: true
 ```
 
 ### Template Variables
@@ -194,7 +183,7 @@ Available variables for entry templates:
 
 ### Modules
 
-Group related changes by modules:
+Say which part of the project the change is about:
 
 ```yaml
 title: Update database connection pooling
@@ -204,11 +193,16 @@ modules:
 type: changed
 ```
 
-Changes with the same module are grouped together in the generated changelog.
+The name of the module is shown before the title. An entry with several modules is repeated for each of them:
+
+```markdown
+- **database** - Update database connection pooling
+- **performance** - Update database connection pooling
+```
 
 ### Version Summaries
 
-Each release creates a `version-summary.md` file perfect for GitHub releases:
+Each release creates a `version-summary.md` file, ready to use as the description of a GitHub or GitLab release:
 
 ```bash
 # After release, find summary at:
@@ -217,34 +211,7 @@ cat changelog/v1.2.0/version-summary.md
 
 ### Custom Templates
 
-Create custom output templates in `changelog/.templates/`:
-
-#### Version Summary Template
-
-`changelog/.templates/release-notes.html`:
-```html
-<h2>{{ version.version }} Release Notes</h2>
-<p>Released: {{ version.releaseDateTime }}</p>
-
-{% for entriesGroup in version.entriesGroups %}
-{% if entriesGroup.notEmpty %}
-<h3>{{ entriesGroup.type }}</h3>
-<ul>
-{% for entry in entriesGroup.entries %}
-<li>{{ entry }}</li>
-{% endfor %}
-</ul>
-{% endif %}
-{% endfor %}
-```
-
-Register in `logchange-config.yml`:
-```yaml
-changelog:
-  templates:
-    version_summary_templates:
-      - path: release-notes.html
-```
+To generate release notes in HTML or any other format, see the [Templating Guide](templates.md).
 
 ### Archives
 
@@ -252,14 +219,14 @@ Move old changelog content to archives:
 
 ```bash
 # Archive versions up to v1.5.0
-mvn logchange:archive -Dversion=1.5.0
+logchange archive --version 1.5.0
 ```
 
-This moves version directories to `changelog/archive.md`.
+The content of these versions moves to `changelog/archive.md`, and their directories are deleted. `CHANGELOG.md` still contains them.
 
 ### Changelog Aggregation
 
-Combine changelogs from multiple projects:
+When several projects make up one product, you can join their notes for a version that all of them released. The result is `changelog/v2.1.0/version-summary.md`, `CHANGELOG.md` does not change. List the projects in the configuration:
 
 ```yaml
 # logchange-config.yml
@@ -317,121 +284,67 @@ git checkout feature-branch-1.2
 
 ## CI/CD Integration
 
-### GitHub Actions
+### Check entries in pull requests
 
-`.github/workflows/changelog.yml`:
-```yaml
-name: Changelog Validation
-on: [pull_request]
+`logchange lint` fails when an entry has a syntax error, an empty title or an unknown type.
 
-jobs:
-  validate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          java-version: '11'
-          distribution: 'temurin'
-      - name: Validate Changelog
-        run: mvn logchange:lint
-```
+=== "GitHub Actions"
 
-### Release Workflow
+    ```yaml title=".github/workflows/changelog.yml"
+    name: Changelog
+    on: [pull_request]
 
-`.github/workflows/release.yml`:
-```yaml
-name: Release
-on:
-  push:
-    tags: ['v*']
+    jobs:
+      changelog:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v7
+            with:
+              fetch-depth: 0
+          - name: Check entries
+            run: docker run --rm -v "$PWD:/code" logchange/logchange:1.21.0 logchange lint
+          # Remove this step if not every pull request needs an entry
+          - name: Require a new entry
+            if: ${{ !startsWith(github.head_ref, 'release-') }}
+            run: git diff --name-only --diff-filter=A "origin/$GITHUB_BASE_REF...HEAD" | grep '^changelog/unreleased'
+    ```
 
-jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          java-version: '11'
-          distribution: 'temurin'
-      - name: Release Changelog
-        run: mvn logchange:release
-      - name: Create GitHub Release
-        uses: actions/create-release@v1
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: ${{ github.ref }}
-          body_path: changelog/v${{ github.ref_name }}/version-summary.md
-```
+=== "GitLab CI/CD"
 
-### GitLab CI
+    ```yaml title=".gitlab-ci.yml"
+    changelog:
+      stage: test
+      image: logchange/logchange:1.21.0
+      script:
+        - logchange lint
+      rules:
+        - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    ```
 
-`.gitlab-ci.yml`:
-```yaml
-validate-changelog:
-  stage: test
-  script:
-    - mvn logchange:lint
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+### Release from CI
 
-release:
-  stage: deploy
-  script:
-    - mvn logchange:release
-    - git add .
-    - git commit -m "Release $CI_COMMIT_TAG [skip ci]"
-    - git push origin HEAD:$CI_DEFAULT_BRANCH
-  rules:
-    - if: $CI_COMMIT_TAG
-```
+[valhalla](../valhalla/index.md) can do the whole release after you push a `release-1.4.0` branch. The files to copy for GitHub Actions and GitLab are in [Use them together](../../together.md).
 
-## Templates and Customization
+### Release by hand
 
-For a step-by-step guide and sample Jinja templates, see the dedicated [Templating Guide](templates.md).
-
-### Entry Templates
-
-Customize how entries appear in your changelog:
-
-```yaml
-# logchange-config.yml
-changelog:
-  templates:
-    entry: "**${title}** ${authors} ${merge_requests} ${issues}"
-    author: "by [${name}](${url})"
-```
-
-### Conditional Content
-
-Use different templates based on entry type:
-
-```yaml
-templates:
-  entry: |
-    {% if entry.type == 'security' %}🔒 **Security**: {% endif %}
-    ${title} ${authors} ${merge_requests}
+```bash
+logchange release --versionToRelease 1.4.0
+git add changelog CHANGELOG.md
+git commit -m "Release 1.4.0"
+git tag 1.4.0
+git push origin HEAD 1.4.0
+gh release create 1.4.0 --notes-file changelog/v1.4.0/version-summary.md
 ```
 
 ## Best Practices
 
 ### File Naming
 
-Use descriptive, sequential names:
-```bash
-001-user-authentication.yml
-002-password-reset-feature.yml  
-003-fix-login-validation.yml
-```
+Any unique name works. The number of the issue or the name of the branch is a good choice, because two people will not use the same one:
 
-Or use semantic naming:
-```bash
-feature-user-auth.yml
-bugfix-login-validation.yml
-improvement-password-policy.yml
+```text
+123-user-authentication.yml
+fix-login-validation.yml
 ```
 
 ### Entry Content
@@ -448,38 +361,15 @@ improvement-password-policy.yml
 
 ### Team Workflow
 
-1. **PR Template**: Include changelog reminder
-```markdown
-## Checklist
-- [ ] Added changelog entry in `changelog/unreleased/`
-- [ ] Entry follows naming convention
-- [ ] Entry includes proper type and description
-```
+1. Remind about the entry in the pull request template:
 
-2. **Code Review**: Verify changelog entries
-3. **Release Process**: Use automated releases in CI/CD
+    ```markdown
+    - [ ] I added an entry in `changelog/unreleased/`
+    ```
 
-### Configuration Management
+2. Review the entry together with the code. It is the text your users will read.
+3. Check entries in CI and let CI make the release.
 
-Keep configuration changes documented:
-```yaml
-configurations:
-  - type: environment variable
-    action: add
-    key: NEW_FEATURE_ENABLED
-    default_value: false
-    description: Feature flag for new functionality
-    more_info: "Enable in production after testing"
-```
+!!! tip
 
-### Large Teams
-
-For large teams, consider:
-- Module-based organization
-- Dedicated changelog maintainers
-- Automated entry generation from commit messages
-- Regular changelog reviews
-
----
-
-💡 **Pro tip**: Use `mvn logchange:example` to create a pre-filled example entry that you can modify as a starting point.
+    `logchange example` creates an entry with all fields filled in, a good starting point to edit.

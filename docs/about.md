@@ -1,17 +1,22 @@
-# About logchange
+---
+description: Who makes logchange, valhalla, hofund and SecScanner2JUnit, and how to contact us.
+---
 
-We build tools to streamline changelogs, configuration, and developer workflows for modern software teams.
+# About
 
-- GitHub Organization: https://github.com/logchange
+logchange is a group of open-source tools for the repetitive part of making software: writing changelogs, releasing versions and checking what is running. We use them in our own projects.
 
-If you’d like to contribute, see [Contributing](contributing.md).
+You can read the code, change it and send the change back.
 
-## 📬 Connect With Us
+| Tool | Repository | License |
+|------|------------|---------|
+| logchange | [logchange/logchange](https://github.com/logchange/logchange) | Apache 2.0 |
+| valhalla | [logchange/valhalla](https://github.com/logchange/valhalla) | Apache 2.0 |
+| hofund | [logchange/hofund](https://github.com/logchange/hofund) | Apache 2.0 |
+| SecScanner2JUnit | [logchange/SecScanner2JUnit](https://github.com/logchange/SecScanner2JUnit) | GPL 3.0 |
 
-**email:** team@logchange.dev
+## Talk to us
 
-We’re here to help! Reach out with ideas, issues, or just to say hi.
-
-Let’s make software development more efficient together! 🎉
-
-**The logchange Team** ❤️ 
+- A bug or an idea: open an issue in the repository of the tool
+- Anything else: [team@logchange.dev](mailto:team@logchange.dev)
+- Something wrong on this site: [fix it](contributing.md), it takes a minute

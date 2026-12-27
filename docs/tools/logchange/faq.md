@@ -1,34 +1,23 @@
-# Frequently Asked Questions (FAQ)
+---
+description: Answers to common questions about logchange, from migration of an existing changelog to breaking changes, hotfixes and CI.
+---
 
-> GitHub repository: [https://github.com/logchange/logchange](https://github.com/logchange/logchange)
-
-This FAQ addresses common questions, issues, and use cases when working with logchange.
-
-## Table of Contents
-
-- [Getting Started](#getting-started)
-- [YAML Entries](#yaml-entries)
-- [Configuration](#configuration)
-- [Workflow and Process](#workflow-and-process)
-- [CI/CD Integration](#cicd-integration)
-- [Troubleshooting](#troubleshooting)
-- [Migration](#migration)
-- [Advanced Usage](#advanced-usage)
+# logchange FAQ
 
 ## Getting Started
 
 ### Q: Which distribution should I choose (CLI, Maven, or Gradle)?
 
 **A:** Choose based on your project type:
-- **CLI**: Universal solution, works with any project (Node.js, Python, Go, etc.)
+- **CLI or Docker image**: Any project (Node.js, Python, Go, etc.), no Java needed
 - **Maven Plugin**: Best for Java/JVM projects using Maven
 - **Gradle Plugin**: Best for Java/JVM projects using Gradle
 
-The CLI version has all the same features as the plugins but requires manual version specification during releases.
+All of them read the same files, so you can mix them. There are two differences: the plugins take the version to release from the project, and [custom templates](templates.md) currently need a plugin.
 
 ### Q: Can I use logchange in an existing project with an existing CHANGELOG.md?
 
-**A:** Yes! Move your existing `CHANGELOG.md` to `changelog/archive.md` before running `logchange init`. logchange will preserve your historical changelog and append new entries.
+**A:** Yes. `logchange init` moves the content of your `CHANGELOG.md` to `changelog/archive.md`. Run `logchange generate` right after it, and the new file contains the old content again.
 
 ### Q: Do I need to commit the generated CHANGELOG.md?
 
@@ -41,13 +30,9 @@ The CLI version has all the same features as the plugins but requires manual ver
 
 ### Q: What's the minimum required content for a YAML entry?
 
-**A:** The minimal entry requires:
+**A:** A title and a type:
 ```yaml
 title: Description of the change
-authors:
-  - name: Your Name
-    nick: yourhandle  
-    url: https://github.com/yourhandle
 type: added
 ```
 
@@ -170,28 +155,7 @@ changelog/unreleased/feature-new-api.yml
 
 ### Q: What's the best file naming convention?
 
-**A:** Use descriptive, consistent names:
-
-**Sequential numbering:**
-```
-001-user-authentication.yml
-002-password-reset.yml
-003-fix-login-bug.yml
-```
-
-**Semantic naming:**
-```
-feature-oauth-integration.yml
-bugfix-memory-leak.yml
-security-sql-injection-fix.yml
-```
-
-**Mixed approach:**
-```
-001-feature-oauth-integration.yml
-002-bugfix-memory-leak.yml  
-003-security-sql-injection-fix.yml
-```
+**A:** Any unique name works. The number of the issue or the name of the branch is a good choice, for example `123-oauth-login.yml`.
 
 ### Q: How do I manage changes across multiple branches?
 
@@ -210,8 +174,10 @@ This prevents conflicts when merging branches with different target versions.
 ```yaml
 # GitHub Actions
 - name: Validate Changelog Entries
-  run: mvn logchange:lint
+  run: docker run --rm -v "$PWD:/code" logchange/logchange:1.21.0 logchange lint
 ```
+
+See [CI/CD Integration](usage.md#cicd-integration) for complete examples.
 
 ### Q: Can I auto-generate entries from commit messages?
 
@@ -225,7 +191,7 @@ This prevents conflicts when merging branches with different target versions.
 **A:** Check for unreleased entries in your CI:
 ```bash
 # Fail if no unreleased entries exist
-if [ ! "$(ls -A changelog/unreleased/)" ]; then
+if ! ls changelog/unreleased/*.y*ml > /dev/null 2>&1; then
   echo "No changelog entries found for release!"
   exit 1
 fi
@@ -234,13 +200,11 @@ fi
 ### Q: How do I automatically create GitHub releases with changelog content?
 
 **A:** Use the generated `version-summary.md`:
-```yaml
-- name: Create GitHub Release
-  uses: actions/create-release@v1
-  with:
-    tag_name: ${{ github.ref }}
-    body_path: changelog/v${{ steps.version.outputs.version }}/version-summary.md
+```bash
+gh release create 1.4.0 --notes-file changelog/v1.4.0/version-summary.md
 ```
+
+Or let [valhalla](../../together.md) do the whole release.
 
 ## Troubleshooting
 
@@ -268,7 +232,7 @@ authors:
 **A:** Check:
 1. Files are in the correct directory (`changelog/unreleased/`)
 2. Files have `.yml` or `.yaml` extension
-3. YAML syntax is valid (`mvn logchange:lint`)
+3. YAML syntax is valid (`logchange lint`)
 4. You've run the generate command after adding entries
 
 ### Q: The release command isn't finding my version
@@ -283,7 +247,7 @@ authors:
 **A:** You can manually fix this:
 1. Move the version directory: `mv changelog/v1.2.0 changelog/v1.1.5`
 2. Update `release-date.txt` if needed
-3. Regenerate changelog: `mvn logchange:generate`
+3. Regenerate changelog: `logchange generate`
 
 ### Q: How do I fix merge conflicts in changelog entries?
 
@@ -291,17 +255,13 @@ authors:
 1. Review both versions of the conflicted entry
 2. Merge the content manually  
 3. Ensure valid YAML syntax
-4. Run `mvn logchange:lint` to validate
+4. Run `logchange lint` to validate
 
 ## Migration
 
 ### Q: How do I migrate from a traditional CHANGELOG.md?
 
-**A:** 
-1. **Backup** your existing `CHANGELOG.md`
-2. **Move** it to `changelog/archive.md`
-3. **Initialize** logchange: `mvn logchange:init`
-4. **Start** creating YAML entries for new changes
+**A:** Run `logchange init`, then `logchange generate`, and commit the result. `init` alone leaves an empty `CHANGELOG.md`. Your old changelog is now in `changelog/archive.md`. If it has a section with unreleased changes, move them to YAML entries and delete them from the archive.
 
 ### Q: Can I migrate my Git history to create historical entries?
 
@@ -392,15 +352,8 @@ modules:
 type: security
 ```
 
-The entry will appear under each module section in the generated changelog.
+The entry will appear once for each module, with its name before the title.
 
 ---
 
-## Still have questions?
-
-- 📖 Check the [Usage Guide](usage.md) for detailed instructions
-- 📚 Review the [Reference Documentation](reference.md) for complete options
-- 🐛 [Open an issue](https://github.com/logchange/logchange/issues) for bugs or feature requests
-- 💬 [Start a discussion](https://github.com/logchange/logchange/discussions) for general questions
-
-**🌟 Don't forget to star the [logchange repository](https://github.com/logchange/logchange) if you find it helpful!**
+Did not find an answer? [Open an issue](https://github.com/logchange/logchange/issues).
