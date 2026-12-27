@@ -483,7 +483,11 @@ aggregates:
       url: "https://github.com/org/another/archive/master.tar.gz"
       type: "tar.gz"
       input_dir: "docs/changelog"
+      headers:  # Optional, HTTP headers sent when downloading the archive (since 1.21.0)
+        Authorization: "Bearer ${CHANGELOG_TOKEN}"  # Replaced with the value of environment variable CHANGELOG_TOKEN
 ```
+
+See [Private Repositories](usage.md#private-repositories) for GitHub and GitLab examples of `headers`.
 
 ### Template Variables
 
