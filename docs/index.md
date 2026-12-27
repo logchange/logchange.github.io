@@ -70,6 +70,12 @@ logchange release --versionToRelease 1.4.0
 - **export** - CSV export no longer times out on large accounts !131 ([Tom](https://github.com/tom-codes) @tom-codes)
 ```
 
+## See it in the terminal
+
+From installation to a finished `CHANGELOG.md` in about two minutes:
+
+![logchange in the terminal: install, initialize a project, add an entry, generate the changelog and release version 1.0.0](https://raw.githubusercontent.com/logchange/logchange/refs/heads/main/logchange.gif){ loading=lazy width=1100 height=500 }
+
 [Set it up in your project](tools/logchange/getting-started.md)
 
 ## Which problem do you want gone?
