@@ -44,8 +44,8 @@
     {
       "description": "hofund 2.x is shown for Spring Boot 3",
       "matchPackageNames": ["dev.logchange.hofund:hofund-spring-boot-starter"],
-      "matchCurrentVersion": "<3",
-      "allowedVersions": "<3"
+      "matchCurrentVersion": "(,3)",
+      "allowedVersions": "(,3)"
     }
   ]
 }
