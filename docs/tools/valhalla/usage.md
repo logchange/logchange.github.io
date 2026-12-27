@@ -127,7 +127,7 @@ An unknown variable stays in the text as it is, for example `{TYPO}`.
 
 !!! danger "Write secrets as `$NAME`, not `{NAME}`"
 
-    When a command fails, valhalla puts it into a comment in the pull request, with the values of all `{NAME}` variables. Only `VALHALLA_TOKEN` is masked. Bash reads `$NAME` by itself, so the comment contains just the name.
+    When a command fails, valhalla puts it into a comment in the pull request, with the values of all `{NAME}` variables. Only `VALHALLA_TOKEN` is masked. Bash reads `$NAME` by itself, so the comment contains just the name. `${NAME}` is not safe, because valhalla replaces the `{NAME}` inside it.
 
 ## Recipes
 
