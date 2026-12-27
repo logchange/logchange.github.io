@@ -9,7 +9,7 @@ repo_url: https://github.com/logchange/logchange
 edit_uri: https://github.com/logchange/logchange.github.io/edit/main/docs/
 
 # Copyright
-copyright: Copyright &copy; 2020 - 2025 logchange Team
+copyright: Copyright &copy; 2020 - 2026 logchange Team
 
 theme:
   name: material
@@ -22,7 +22,7 @@ theme:
     - content.code.copy
     # - content.code.select
     # - content.footnote.tooltips
-    # - content.tabs.link
+    - content.tabs.link
     - content.tooltips
     # - header.autohide
     # - navigation.expand
@@ -49,15 +49,15 @@ theme:
         name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/toggle-switch
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: black
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/toggle-switch-off
         name: Switch to system preference
@@ -75,17 +75,41 @@ plugins:
   - git-revision-date-localized:
       enable_creation_date: true
   - git-committers:
+      # needs a GitHub token, so locally it is off
+      enabled: !ENV [CI, false]
       repository: logchange/logchange.github.io
       branch: main
 
+validation:
+  links:
+    anchors: warn
+
+extra_css:
+  - assets/extra.css
+
 markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span
       pygments_lang_class: true
   - pymdownx.inlinehilite
   - pymdownx.snippets
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
 
 extra:
   social:
@@ -96,24 +120,27 @@ extra:
 
 nav:
   - Home: index.md
-  - 🪵logchange:
-      - index: tools/logchange/index.md
+  - 🪵 logchange:
+      - tools/logchange/index.md
       - Getting Started: tools/logchange/getting-started.md
       - Usage: tools/logchange/usage.md
       - Reference: tools/logchange/reference.md
       - Templating Guide: tools/logchange/templates.md
       - FAQ: tools/logchange/faq.md
-  - 🗡hofund:
-      - index: tools/hofund/index.md
-      - Getting Started: tools/hofund/getting-started.md
-      - Usage: tools/hofund/usage.md
-      - Reference: tools/hofund/reference.md
-      - FAQ: tools/hofund/faq.md
-  - 🌌valhalla:
-      - index: tools/valhalla/index.md
+  - 🌌 valhalla:
+      - tools/valhalla/index.md
       - Getting Started: tools/valhalla/getting-started.md
       - Usage: tools/valhalla/usage.md
       - Reference: tools/valhalla/reference.md
       - FAQ: tools/valhalla/faq.md
-  - About: about.md
-  - Contributing: contributing.md
+  - 🗡️ hofund:
+      - tools/hofund/index.md
+      - Getting Started: tools/hofund/getting-started.md
+      - Usage: tools/hofund/usage.md
+      - Reference: tools/hofund/reference.md
+      - FAQ: tools/hofund/faq.md
+  - 🛡️ SecScanner2JUnit: tools/secscanner2junit/index.md
+  - Use them together: together.md
+  - About:
+      - about.md
+      - Contributing: contributing.md

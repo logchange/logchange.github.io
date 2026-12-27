@@ -1,54 +1,113 @@
-# Getting Started with Hofund
+---
+description: Add hofund to a Spring Boot application, expose metrics to Prometheus and check the first connection.
+---
 
-> GitHub repository: [https://github.com/logchange/hofund](https://github.com/logchange/hofund)
+# Getting Started with hofund
 
-Hofund is a monitoring tool designed for Spring Boot applications that provides connection health checking, Prometheus metrics exposure, and seamless integration with Grafana dashboards.
+At the end of this page your application will report its version and the state of its connections at `/actuator/prometheus`.
 
-## Quick Overview
+## 1. Add dependencies
 
-Hofund helps you:
-- Monitor application health and connections
-- Expose metrics to Prometheus
-- Visualize your system architecture in Grafana
-- Track git-based deployment information
+=== "Spring Boot 4"
 
-## Prerequisites
+    ```xml title="pom.xml"
+    <dependency>
+        <groupId>dev.logchange.hofund</groupId>
+        <artifactId>hofund-spring-boot-starter</artifactId>
+        <version>3.1.0</version>
+    </dependency>
+    ```
 
-Before you start, ensure your project meets these requirements:
+=== "Spring Boot 3.3 to 3.5"
 
-- **Java**: Version 17+ (hofund-core supports Java 8+)
-- **Spring Boot**: Version 3.3.0+ for Hofund 2.x.x (Hofund 1.x.x supported Spring Boot 2.X.X)
-- **Maven**: For dependency management
+    ```xml title="pom.xml"
+    <dependency>
+        <groupId>dev.logchange.hofund</groupId>
+        <artifactId>hofund-spring-boot-starter</artifactId>
+        <version>2.10.4</version>
+    </dependency>
+    ```
 
-Required dependencies (usually included with Spring Boot):
+    The 2.x line is deprecated. Move to 3.x together with Spring Boot 4.
 
-- spring-framework
-- micrometer-io 
-- slf4j
+hofund needs Actuator and the Prometheus registry. If you do not have them yet:
 
-## Installation
-
-### 1. Add Hofund Dependency
-
-Add the following to your `pom.xml`:
-
-```xml
+```xml title="pom.xml"
 <dependency>
-    <groupId>dev.logchange.hofund</groupId>
-    <artifactId>hofund-spring-boot-starter</artifactId>
-    <version>2.10.1</version>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+<dependency>
+    <groupId>io.micrometer</groupId>
+    <artifactId>micrometer-registry-prometheus</artifactId>
 </dependency>
 ```
 
-### 2. Add Git Commit Plugin
+!!! warning "Applications without embedded Tomcat"
 
-This plugin generates git information for your builds:
+    With Jetty, WebFlux or no web server at all, hofund 3.1.0 stops the application at startup. [Turn off one class](faq.md#required-a-bean-of-type-hofundwebserverinfoprovider) and everything else works.
 
-```xml
+## 2. Name the application
+
+```yaml title="application.yml"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,prometheus"
+
+hofund:
+  info:
+    application:
+      name: "@project.name@"
+      version: "@project.version@"
+```
+
+Maven replaces the `@...@` values during the build if your project uses `spring-boot-starter-parent`. Otherwise turn on [resource filtering](reference.md#resource-filtering) or enter the values yourself.
+
+## 3. Check a connection
+
+Databases need no code, hofund checks every `DataSource` in the application. For an HTTP service add a bean:
+
+```java
+import dev.logchange.hofund.connection.SimpleHofundHttpConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class ConnectionsConfiguration {
+
+    @Bean
+    public SimpleHofundHttpConnection paymentApi() {
+        return new SimpleHofundHttpConnection("payment-api", "https://payment-api.example.com/actuator/health");
+    }
+}
+```
+
+## 4. Look at the result
+
+Start the application and open `http://localhost:8080/actuator/prometheus`:
+
+```text
+hofund_info{application_name="cart",application_version="1.4.0",id="cart"} 1
+hofund_connection{detected_version="UNKNOWN",id="cart-payment-api_http",required_version="N/A",source="cart",target="payment-api",type="http"} 1.0
+```
+
+`1` means that the connection works, `0` that it is broken, `-1` that it is not checked.
+
+## 5. Draw the map
+
+Download [hofund-dashboard.json](hofund-dashboard.json){ download }, open **Dashboards > New > Import** in Grafana, upload the file and choose your Prometheus data source. Every application with hofund adds its own part of the graph, so the picture gets better with each one. Lines and colors appear after about five minutes, because the dashboard shows averages.
+
+## Optional: show the commit
+
+This plugin adds the branch, commit and build time to the `hofund_git_info` metric. It is useful on test environments, where versions change all the time:
+
+```xml title="pom.xml"
 <plugin>
     <groupId>io.github.git-commit-id</groupId>
     <artifactId>git-commit-id-maven-plugin</artifactId>
-    <version>9.0.2</version>
+    <version>10.1.1</version>
     <executions>
         <execution>
             <id>get-the-git-infos</id>
@@ -66,128 +125,8 @@ This plugin generates git information for your builds:
 </plugin>
 ```
 
-### 3. Add Spring Boot Actuator
+## What next
 
-If not already present, add these dependencies:
-
-```xml
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-actuator</artifactId>
-</dependency>
-
-<dependency>
-    <groupId>io.micrometer</groupId>
-    <artifactId>micrometer-registry-prometheus</artifactId>
-</dependency>
-```
-
-## Basic Configuration
-
-### 1. Enable Prometheus Endpoint
-
-Add to your `application.properties`:
-
-```properties
-management.endpoints.web.exposure.include=prometheus
-```
-
-Or in `application.yml`:
-
-```yaml
-management:
-  endpoints:
-    web:
-      exposure:
-        include: "prometheus"
-```
-
-### 2. Configure Application Information
-
-Add basic application information to `application.properties`:
-
-```properties
-hofund.info.application.name=@project.name@
-hofund.info.application.version=@project.version@
-```
-
-Or in `application.yml`:
-
-```yaml
-hofund:
-  info:
-    application:
-      name: @project.name@
-      version: @project.version@
-```
-
-## First Run
-
-1. **Start your application**
-2. **Check metrics endpoint**: Visit `http://localhost:8080/actuator/prometheus`
-3. **Look for Hofund metrics**:
-
-```text
-# HELP hofund_info Basic information about application
-# TYPE hofund_info gauge
-hofund_info{application_name="my-app",application_version="1.0.0",id="my-app",} 1.0
-
-# HELP hofund_git_info Basic information about application based on git
-# TYPE hofund_git_info gauge
-hofund_git_info{branch="main",build_host="my-computer",build_time="2025-08-30T20:45:00+0100",commit_id="abc123f",dirty="false",} 1.0
-```
-
-## Adding Your First Connection Check
-
-Create a simple HTTP connection check:
-
-```java
-@Configuration
-public class ConnectionsConfiguration {
-    
-    @Bean
-    public SimpleHofundHttpConnection externalApiConnection() {
-        return new SimpleHofundHttpConnection(
-            "external-api", 
-            "https://api.example.com/health"
-        );
-    }
-}
-```
-
-After adding this configuration and restarting your application, you'll see a new metric:
-
-```text
-# HELP hofund_connection Current status of given connection
-# TYPE hofund_connection gauge
-hofund_connection{id="my-app-external-api",source="my-app",target="external-api",type="http",} 1.0
-```
-
-## Next Steps
-
-- **Configure multiple connections**: See [usage.md](usage.md) for detailed configuration examples
-- **Customize your setup**: Check [reference.md](reference.md) for all available options
-- **Set up Grafana**: Import the provided dashboard for visual monitoring
-- **Troubleshooting**: Visit [faq.md](faq.md) for common questions and solutions
-
-## Verification
-
-To verify everything is working correctly:
-
-1. **Check application logs**: Look for connection status logs during startup
-2. **Visit Prometheus endpoint**: Ensure hofund metrics are present
-3. **Test connection**: If you configured connection checks, verify they appear in metrics
-
-Your Hofund setup is now ready! The tool will automatically:
-- Monitor your configured connections
-- Expose metrics to Prometheus
-- Provide detailed application information
-- Track git-based deployment data
-
-## Common First-Time Issues
-
-- **Missing git.properties**: Ensure the git-commit-id-maven-plugin is properly configured
-- **No metrics visible**: Check that actuator endpoints are exposed and accessible
-- **Connection checks failing**: Verify URLs are accessible from your application's network context
-
-For more detailed configuration and advanced features, continue to the [usage guide](usage.md).
+- [Check queues, secured APIs and other services](usage.md)
+- [Print a table of connections at startup](usage.md#connection-table)
+- [Set up alerts](usage.md#alerts)

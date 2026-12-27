@@ -1,202 +1,169 @@
+---
+description: Install logchange with Homebrew, Docker, Maven or Gradle, add the first entry and generate CHANGELOG.md.
+---
+
 # Getting Started with logchange
 
-> GitHub repository: [https://github.com/logchange/logchange](https://github.com/logchange/logchange)
+At the end of this page you will have a generated `CHANGELOG.md` in your own project. An existing changelog is safe: `init` moves it to `changelog/archive.md`, and its content stays in the generated file.
 
-Welcome to logchange! 🌳 This tool helps you maintain clean, conflict-free changelogs by storing individual changes as separate YAML files and generating your `CHANGELOG.md` during release.
+## Install
 
-## What is logchange?
+=== "CLI"
 
-logchange solves common problems with traditional changelog management:
+    With Homebrew on macOS or Linux:
 
-- **🪓 Merge conflicts**: No more conflicts when multiple developers update the same `CHANGELOG.md` file
-- **🌲 Forgotten entries**: Automated reminders to document changes as part of your development workflow
-- **📜 Release notes**: Automatic generation of release notes from your changelog entries
+    ```bash
+    brew install logchange/tap/logchange
+    ```
 
-Instead of editing `CHANGELOG.md` directly, you create individual YAML files for each change, and logchange generates the final changelog during your release process.
+    Or download the binary for Linux (x64), macOS or Windows from [GitHub Releases](https://github.com/logchange/logchange/releases). It does not need Java.
 
-## Quick Start
+=== "Docker"
 
-### Choose Your Installation Method
+    Nothing to install. Add an alias, and then use the commands from the **CLI** tabs below:
 
-logchange is available in three flavors:
+    ```bash
+    alias logchange='docker run --rm -it -u "$(id -u):$(id -g)" -v "$PWD:/code" logchange/logchange:1.21.0 logchange'
+    ```
 
-1. **CLI Binary** - Works with any project, regardless of technology
-2. **Maven Plugin** - Perfect for Maven-based Java projects
-3. **Gradle Plugin** - Ideal for Gradle-based projects
+    The alias works in Bash and Zsh. With Podman or rootless Docker leave out the `-u` option.
 
-### Option 1: CLI Installation
+=== "Maven"
 
-**Using Homebrew (macOS/Linux):**
-```bash
-brew install logchange/tap/logchange
+    ```xml title="pom.xml"
+    <plugin>
+        <groupId>dev.logchange</groupId>
+        <artifactId>logchange-maven-plugin</artifactId>
+        <version>1.21.0</version>
+    </plugin>
+    ```
+
+    You can also skip `pom.xml` and call the plugin by its full name: `mvn dev.logchange:logchange-maven-plugin:init`.
+
+    The plugin requires Java 17 or newer.
+
+=== "Gradle"
+
+    ```groovy title="build.gradle"
+    plugins {
+        id 'dev.logchange' version '1.21.0'
+    }
+    ```
+
+    The plugin requires Java 17 or newer.
+
+## 1. Initialize the project
+
+=== "CLI"
+
+    ```bash
+    logchange init
+    ```
+
+=== "Maven"
+
+    ```bash
+    mvn logchange:init
+    ```
+
+=== "Gradle"
+
+    ```bash
+    ./gradlew logchangeInit
+    ```
+
+You get:
+
+```text
+CHANGELOG.md                     generated, do not edit it
+changelog/logchange-config.yml   labels and format, optional
+changelog/unreleased/            new entries go here
 ```
 
-**Using Docker:**
-```bash
-docker pull logchange/logchange
-```
+## 2. Add the first entry
 
-**Direct binary download:**
-Download the latest release from [GitHub Releases](https://github.com/logchange/logchange/releases)
+=== "CLI"
 
-### Option 2: Maven Plugin
+    ```bash
+    logchange add
+    ```
 
-Add to your `pom.xml`:
+=== "Maven"
 
-```xml
-<build>
-    <plugins>
-        <plugin>
-            <groupId>dev.logchange</groupId>
-            <artifactId>logchange-maven-plugin</artifactId>
-            <version>1.19.5</version>
-        </plugin>
-    </plugins>
-</build>
-```
+    ```bash
+    mvn logchange:add
+    ```
 
-### Option 3: Gradle Plugin
+=== "Gradle"
 
-Add to your `build.gradle`:
+    ```bash
+    # asks in windows on the desktop, because Gradle has no access to the terminal
+    ./gradlew logchangeAdd
+    ```
 
-```groovy
-plugins {
-    id 'dev.logchange' version '1.19.5'
-}
-```
+The command asks a few questions and writes the file. You can also create it by hand, only `title` and `type` are required:
 
-## Initialize Your Project
-
-### CLI
-```bash
-logchange init
-```
-
-### Maven
-```bash
-mvn logchange:init
-```
-
-### Gradle
-```bash
-./gradlew logchangeInit
-```
-
-This creates:
-- `changelog/` directory
-- `changelog/unreleased/` directory for pending changes
-- `changelog/logchange-config.yml` configuration file
-- Empty `CHANGELOG.md` file
-
-## Create Your First Entry
-
-### Interactive Mode (Recommended for beginners)
-
-**CLI:**
-```bash
-logchange add
-```
-
-**Maven:**
-```bash
-mvn logchange:add
-```
-
-**Gradle:**
-```bash
-./gradlew logchangeAdd
-```
-
-This launches an interactive wizard that guides you through creating a changelog entry.
-
-### Manual Entry Creation
-
-Create a YAML file in `changelog/unreleased/` (e.g., `001-my-feature.yml`):
-
-```yaml
-# This file is used by logchange tool to generate CHANGELOG.md 🌳 🪓 => 🪵
-title: Add user authentication feature
+```yaml title="changelog/unreleased/oauth-login.yml"
+title: Sign in with Google and GitHub
+type: added
 authors:
   - name: Your Name
     nick: yourhandle
     url: https://github.com/yourhandle
-type: added
 merge_requests:
   - 123
-issues:
-  - 456
 ```
 
-## Generate Your Changelog
+Available types: `added`, `changed`, `deprecated`, `removed`, `fixed`, `security`, `dependency_update`, `other`. You can [define your own](reference.md#entry-types).
 
-### CLI
-```bash
-logchange generate
-```
+## 3. Generate the changelog
 
-### Maven
-```bash
-mvn logchange:generate
-```
+=== "CLI"
 
-### Gradle
-```bash
-./gradlew logchangeGenerate
-```
+    ```bash
+    logchange generate
+    ```
 
-This creates/updates your `CHANGELOG.md` with all entries from the `changelog/unreleased/` directory.
+=== "Maven"
 
-## Release a Version
+    ```bash
+    mvn logchange:generate
+    ```
 
-When you're ready to release:
+=== "Gradle"
 
-### CLI
-```bash
-logchange release --versionToRelease 1.2.0
-```
+    ```bash
+    ./gradlew logchangeGenerate
+    ```
 
-### Maven
-```bash
-mvn logchange:release
-```
+Open `CHANGELOG.md`: your entry is in the `[unreleased]` section. Commit it once now, together with the `changelog` directory. Later, in pull requests, commit only the YAML files, so that `CHANGELOG.md` does not conflict. The release updates it.
 
-### Gradle
-```bash
-./gradlew logchangeRelease
-```
+## 4. Release a version
 
-This will:
-1. Move all files from `changelog/unreleased/` to `changelog/v1.2.0/`
-2. Create a `release-date.txt` file with the current date
-3. Generate an updated `CHANGELOG.md`
-4. Create a `version-summary.md` file for release notes
+=== "CLI"
 
-## Entry Types
+    ```bash
+    logchange release --versionToRelease 1.0.0
+    ```
 
-logchange supports these entry types by default:
+=== "Maven"
 
-- `added` - New features
-- `changed` - Changes to existing functionality
-- `deprecated` - Features that will be removed
-- `removed` - Features that were removed
-- `fixed` - Bug fixes
-- `security` - Security fixes
-- `dependency_update` - Dependency updates
-- `other` - Other changes
+    ```bash
+    # takes the version from pom.xml, or from -DversionToRelease=1.0.0
+    mvn logchange:release
+    ```
 
-## Next Steps
+=== "Gradle"
 
-- Read the [Usage Guide](usage.md) for detailed instructions
-- Check the [FAQ](faq.md) for common questions
-- Explore the [Reference](reference.md) for complete configuration options
-- Customize outputs with templates: see the [Templating Guide](templates.md)
+    ```bash
+    # takes the project version, or --versionToRelease 1.0.0
+    ./gradlew logchangeRelease
+    ```
 
-## Example Projects
+The entries move to `changelog/v1.0.0/`, `CHANGELOG.md` gets the new section, and `changelog/v1.0.0/version-summary.md` is ready to use as release notes.
 
-See logchange in action:
-- [logchange itself](https://github.com/logchange/logchange/blob/main/CHANGELOG.md)
-- [Hofund project](https://github.com/logchange/hofund/blob/master/CHANGELOG.md)
+## What next
 
----
-
-🌟 **Tip**: Add `changelog/unreleased/` to your pull request template checklist to remind developers to document their changes!
+- [Check entries in every pull request](usage.md#cicd-integration), so that a broken file never reaches the release
+- [Let CI do the whole release](../../together.md) when you push a `release-*` branch
+- [Change labels and format](usage.md#configuration) or [write your own templates](templates.md)

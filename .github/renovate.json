@@ -6,5 +6,46 @@
   "assignees": [
     "marwin1991",
     "witx98"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Docker images in the examples",
+      "managerFilePatterns": ["/^docs/.+\\.md$/"],
+      "matchStrings": ["(?<depName>logchange/(?:logchange|valhalla)):(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Maven artifacts in the examples",
+      "managerFilePatterns": ["/^docs/.+\\.md$/"],
+      "matchStrings": ["<groupId>(?<groupId>[^<]+)</groupId>\\s*<artifactId>(?<artifactId>[^<]+)</artifactId>\\s*<version>(?<currentValue>[^<]+)</version>"],
+      "depNameTemplate": "{{{groupId}}}:{{{artifactId}}}",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "description": "Gradle plugin and full names of the Maven plugin in the examples",
+      "managerFilePatterns": ["/^docs/.+\\.md$/"],
+      "matchStrings": [
+        "id 'dev\\.logchange' version '(?<currentValue>[^']+)'",
+        "dev\\.logchange:logchange-maven-plugin:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "dev.logchange:logchange-maven-plugin",
+      "datasourceTemplate": "maven"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One pull request for all versions of our tools",
+      "matchFileNames": ["docs/**"],
+      "groupName": "versions in documentation"
+    },
+    {
+      "description": "hofund 2.x is shown for Spring Boot 3",
+      "matchPackageNames": ["dev.logchange.hofund:hofund-spring-boot-starter"],
+      "matchCurrentVersion": "<3",
+      "allowedVersions": "<3"
+    }
   ]
 }

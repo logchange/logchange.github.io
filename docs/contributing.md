@@ -1,33 +1,36 @@
-# Contributing to logchange Docs
+# Contributing to this site
 
-Thank you for helping improve our documentation!
-
-## Edit a page
-
-- Click the pencil icon in the top-right of any page to edit directly on GitHub.
-- Propose changes via a Pull Request.
+Click the pencil icon at the top of any page, change the text on GitHub and open a pull request. That is all for a small fix.
 
 ## Run the site locally
 
-Prerequisites:
-- Python 3.8+
-
-Install and serve:
+You need Python 3.9 or newer:
 
 ```bash
+git clone https://github.com/logchange/logchange.github.io.git
+cd logchange.github.io
+python3 -m venv .venv
+. .venv/bin/activate
 pip install -r requirements.txt
 mkdocs serve
 ```
 
-Open http://127.0.0.1:8000 in your browser. Changes reload automatically.
+Open <http://127.0.0.1:8000>. Changes show up after saving a file.
 
-## Content guidelines
+Before you open a pull request run the same check as CI. It fails on broken links between pages:
 
-- Keep Getting Started concise with prerequisites, installation, and a quick start example.
-- Put detailed commands and options under Reference.
-- Add examples and troubleshooting notes under Usage and FAQ.
+```bash
+mkdocs build --strict
+```
 
-## Build and deploy
+## Where to put things
 
-- On merge to `main`, GitHub Actions builds and deploys the site to GitHub Pages automatically.
-- The site is published at: https://logchange.github.io/ 
+- **Overview** of a tool: what problem it solves, with an example
+- **Getting Started**: the shortest way to the first result
+- **Usage**: solutions for specific needs
+- **Reference**: all options, without explanations
+- **FAQ**: questions people really asked, and errors with solutions
+
+Run the commands and examples you add. After merging to `main` the site is published at [logchange.dev](https://logchange.dev/).
+
+Do you want to change a tool, not its documentation? Go to [its repository](about.md).

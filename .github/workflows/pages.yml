@@ -1,17 +1,16 @@
-name: Deploy MkDocs to GitHub Pages
+name: Build and deploy docs
 
 on:
   push:
     branches: [ main ]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,18 +18,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # dates of the last change of each page come from git history
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
       - run: pip install -r requirements.txt
-      - run: mkdocs build --site-dir site
+      - run: mkdocs build --strict --site-dir site
+        env:
+          MKDOCS_GIT_COMMITTERS_APIKEY: ${{ github.token }} # without it the plugin logs a warning, which fails the strict build
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: site
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

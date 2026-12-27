@@ -1,23 +1,129 @@
-# logchange Organization
+---
+title: Changelogs, releases and monitoring without the busywork
+description: Open-source tools that write your changelog without merge conflicts, release your software from a single branch and show which services are up.
+hide:
+  - navigation
+  - toc
+---
 
-Welcome to the logchange organization documentation site.
+<div class="lc-hero" markdown>
 
-This site centralizes guides, FAQs, and references for our tools:
+# The boring parts of a release, done for you
 
-- **🪵 logchange** - is a tool that helps create CHANGELOG by keeping one format and solving a merge request conflicts problem by extraction of new CHANGELOG entries to separate files. **[Getting Started](tools/logchange/getting-started.md) | [Usage](tools/logchange/usage.md) | [FAQ](tools/logchange/faq.md) | [Reference](tools/logchange/reference.md)**
-- **🗡️hofund** - hofund is a tool set to monitor applications, connections and discover the current state of the system's components. **[Getting Started](tools/hofund/getting-started.md) | [Usage](tools/hofund/usage.md) | [FAQ](tools/hofund/faq.md) | [Reference](tools/hofund/reference.md)**
-- **🌌valhalla** - is a toolkit designed to streamline the release of software's new versions.  **[Getting Started](tools/valhalla/getting-started.md) | [Usage](tools/valhalla/usage.md) | [FAQ](tools/valhalla/faq.md) | [Reference](tools/valhalla/reference.md)**
+Small open-source tools: one writes your changelog, one ships the version, one shows what is running and what is down. Start with the one that fixes today's problem.
 
-Use the navigation to explore each tool’s Getting Started, Usage, FAQ, and Reference pages.
+[Try logchange](tools/logchange/getting-started.md){ .md-button .md-button--primary }
+[See a complete release setup](together.md){ .md-button }
 
-> Note: This site is built with MkDocs and Material for MkDocs. You can edit any page via the pencil icon in the top-right corner.
+</div>
 
-## GitHub Repositories
+<p class="lc-usedby" markdown>
+**logchange keeps the changelogs of** [Apache Solr](https://github.com/apache/solr/blob/main/dev-docs/changelog.adoc) and [Kroxylicious](https://github.com/kroxylicious/kroxylicious/blob/main/DEV_GUIDE.md). The changelog of Solr 10.0.0 alone was put together from [267 separate entries](https://github.com/apache/solr/tree/main/changelog/v10.0.0).
+</p>
 
-- 🪵 **logchange: [https://github.com/logchange/logchange](https://github.com/logchange/logchange)**
-- 🗡️ **hofund: [https://github.com/logchange/hofund](https://github.com/logchange/hofund)**
-- 🌌 **valhalla: [https://github.com/logchange/valhalla](https://github.com/logchange/valhalla)**
+## You have resolved this conflict before
 
-## Contributing
+Two pull requests, one `CHANGELOG.md`, the same line. With logchange every change is its own file, so there is nothing left to conflict.
 
-See [Contributing](contributing.md) for how to make changes to this site or add documentation for new tools.
+<div class="grid" markdown>
+
+```text title="Before: CHANGELOG.md"
+## Unreleased
+
+### Added
+<<<<<<< HEAD
+- CSV export for large accounts
+=======
+- Sign in with Google and GitHub
+>>>>>>> feature/oauth-login
+```
+
+```yaml title="After: changelog/unreleased/oauth-login.yml"
+title: Sign in with Google and GitHub
+type: added
+authors:
+  - name: Anna
+    nick: anna-dev
+    url: https://github.com/anna-dev
+merge_requests:
+  - 128
+```
+
+</div>
+
+On release day one command collects the files into a changelog people can read:
+
+```bash
+logchange release --versionToRelease 1.4.0
+```
+
+```markdown title="CHANGELOG.md"
+[1.4.0] - 2026-12-27
+--------------------
+
+### Added (1 change)
+
+- Sign in with Google and GitHub !128 ([Anna](https://github.com/anna-dev) @anna-dev)
+
+### Fixed (1 change)
+
+- **export** - CSV export no longer times out on large accounts !131 ([Tom](https://github.com/tom-codes) @tom-codes)
+```
+
+[Set it up in your project](tools/logchange/getting-started.md)
+
+## Which problem do you want gone?
+
+<div class="grid cards lc-tools" markdown>
+
+-   **"The changelog is always in conflict, or empty"**
+
+    ---
+
+    🪵 **logchange** keeps every change in its own YAML file and builds `CHANGELOG.md` and release notes from them. It works with any language: CLI, Docker, Maven and Gradle.
+
+    [Get to know logchange](tools/logchange/index.md)
+
+-   **"Only one person knows how to do a release"**
+
+    ---
+
+    🌌 **valhalla** turns the release checklist into a file. Push a `release-1.4.0` branch and it commits, tags, publishes the release and opens the pull request. GitHub and GitLab.
+
+    [Get to know valhalla](tools/valhalla/index.md)
+
+-   **"Something is down, but what?"**
+
+    ---
+
+    🗡️ **hofund** makes each Spring Boot application report which databases, APIs and queues it can reach. Grafana draws the live map of your system.
+
+    [Get to know hofund](tools/hofund/index.md)
+
+-   **"Nobody opens the security report"**
+
+    ---
+
+    🛡️ **SecScanner2JUnit** shows GitLab security findings right in the merge request, on the free tier.
+
+    [Get to know SecScanner2JUnit](tools/secscanner2junit/index.md)
+
+</div>
+
+## We release our own tools this way
+
+logchange itself is released with valhalla, and its release notes are written by logchange. Nobody edits a changelog or creates a tag by hand.
+
+```mermaid
+flowchart LR
+  A["Push branch<br>release-1.4.0"] --> B["valhalla<br>starts in CI"]
+  B --> C["logchange<br>builds the notes"]
+  C --> D["Tag and release<br>are published"]
+  D --> E["Pull request<br>is waiting for you"]
+```
+
+See [the result](https://github.com/logchange/logchange/releases), look at [our configuration](https://github.com/logchange/logchange/blob/main/valhalla.yml) or [copy the setup into your project](together.md).
+
+---
+
+Everything here is open source. If a tool saves you an afternoon, a star on [GitHub](https://github.com/logchange) helps others find it. Something missing? [Write to us](about.md).

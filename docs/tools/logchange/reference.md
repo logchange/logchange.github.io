@@ -1,29 +1,21 @@
-# logchange Reference Documentation
+---
+description: All commands and options of logchange for CLI, Maven and Gradle, the YAML entry format and the configuration file.
+---
 
-> GitHub repository: [https://github.com/logchange/logchange](https://github.com/logchange/logchange)
-
-Complete reference for logchange commands, configuration options, and YAML format specifications.
-
-## Table of Contents
-
-- [CLI Commands](#cli-commands)
-- [Maven Plugin Goals](#maven-plugin-goals)
-- [Gradle Plugin Tasks](#gradle-plugin-tasks)
-- [YAML Entry Format](#yaml-entry-format)
-- [Configuration Reference](#configuration-reference)
-- [Template System](#template-system)
-- [File Structure](#file-structure)
-- [Environment Variables](#environment-variables)
+# logchange Reference
 
 ## CLI Commands
 
-### Global Options
+### Common Options
+
+These options work with every command. In `archive` `--version` has a different meaning, and there is no `--help`.
 
 | Option | Short | Default | Description |
 |--------|-------|---------|-------------|
 | `--path` | `-p` | `.` | Project root directory path |
+| `--verbose` | `-v` | | Show debug messages |
 | `--help` | `-h` | | Show help information |
-| `--version` | `-v` | | Show version information |
+| `--version` | `-V` | | Show version information |
 
 ### logchange init
 
@@ -49,7 +41,7 @@ logchange init
 logchange init --path /path/to/project
 
 # Custom directory structure
-logchange init --inputDir docs/changelog --outputFile CHANGES.md
+logchange init --inputDir changes --outputFile CHANGES.md
 ```
 
 ### logchange add
@@ -65,9 +57,10 @@ logchange add [options]
 | `--path, -p` | current directory | Project root directory |
 | `--inputDir` | `changelog` | Input directory |
 | `--unreleasedVersionDir` | `unreleased` | Directory for new entries |
-| `--fileName` | generated | Entry filename |
+| `--fileName` | asked | Entry filename, required with `--batchMode` and `--empty` |
 | `--batchMode` | `false` | Non-interactive mode |
 | `--empty` | `false` | Create empty entry template |
+| `--skipIfFileAlreadyExists` | `false` | Finish without an error when the file already exists |
 | `--title` | | Entry title |
 | `--author` | | Author info (format: "name; nick; url") |
 | `--authors` | | Multiple authors (comma-separated) |
@@ -81,13 +74,13 @@ logchange add [options]
 logchange add
 
 # Batch mode with predefined values
-logchange add --batchMode --title "Add user authentication" --type added
+logchange add --batchMode --fileName user-auth.yml --title "Add user authentication" --type added
 
 # Empty template
-logchange add --empty --fileName 001-new-feature.yml
+logchange add --empty --fileName new-feature.yml
 
 # Multiple authors
-logchange add --authors "John Doe; johndoe; https://github.com/johndoe, Jane Smith; jsmith; https://github.com/jsmith"
+logchange add --batchMode --fileName team-work.yml --title "Our change" --type added --authors "John Doe; johndoe; https://github.com/johndoe, Jane Smith; jsmith; https://github.com/jsmith"
 ```
 
 ### logchange example
@@ -151,8 +144,8 @@ logchange release [options]
 | `--inputDir`             | `changelog`            | Input directory                                   |
 | `--outputFile`           | `CHANGELOG.md`         | Output filename                                   |
 | `--configFile`           | `logchange-config.yml` | Configuration file                                |
-| `--generateChangesXml`   | `false`                | Generate XML changes file                         |
-| `--xmlOutputFile`        | `changes.xml`          | XML output filename                               |
+| `--changesXml`           | `false`                | Generate XML changes file                         |
+| `--outputFileXml`        | `changes.xml`          | XML output filename                               |
 | `--releaseDate`          | `today`                | `none` `today` or any date in format `yyyy-MM-dd` |
 
 **Examples:**
@@ -161,7 +154,7 @@ logchange release [options]
 logchange release --versionToRelease 1.2.0
 
 # Release with XML generation
-logchange release --versionToRelease 1.2.0 --generateChangesXml
+logchange release --versionToRelease 1.2.0 --changesXml
 
 # Custom unreleased directory
 logchange release --versionToRelease 1.2.0 --unreleasedVersionDir unreleased-1.2.0
@@ -214,7 +207,7 @@ logchange archive [options]
 <plugin>
     <groupId>dev.logchange</groupId>
     <artifactId>logchange-maven-plugin</artifactId>
-    <version>1.19.5</version>
+    <version>1.21.0</version>
     <configuration>
         <inputDir>changelog</inputDir>
         <outputFile>CHANGELOG.md</outputFile>
@@ -248,7 +241,10 @@ mvn dev.logchange:logchange-maven-plugin:init
 | Property           | Default       | Description             |
 |--------------------|---------------|-------------------------|
 | `empty`            | `false`       | Create empty entry      |
-| `fileName`         | generated     | Entry filename          |
+| `fileName`         | asked         | Entry filename, required with `batchMode` and `empty` |
+| `skipIfFileAlreadyExists` | `false` | Do not fail when the file exists |
+| `versionToRelease` | version from `pom.xml` | Version to release |
+| `releaseDate`      | `today`       | `none`, `today` or `yyyy-MM-dd` |
 | `aggregateVersion` |               | Version for aggregation |
 | `changesXml`       | `false`       | Generate changes.xml    |
 | `outputFileXml`    | `changes.xml` | XML output file         |
@@ -282,6 +278,7 @@ logchange {
     configFile = "logchange-config.yml"
     generateChangesXml = false
     xmlOutputFile = "changes.xml"
+    releaseDate = "today"
 }
 ```
 
@@ -295,8 +292,9 @@ logchange {
 | `logchangeGenerate`  | Generates changelog from entries           |
 | `logchangeLint`      | Validates YML files and config             |
 | `logchangeRelease`   | Creates release by moving unreleased files |
-| `logchangeAggregate` | Aggregates multiple project changelogs     |
 | `logchangeArchive`   | Archives released versions                 |
+
+To aggregate projects use the CLI or Maven. In version 1.21.0 the `logchangeAggregate` task makes a release instead.
 
 **Examples:**
 ```bash
@@ -305,11 +303,12 @@ logchange {
 ./gradlew logchangeAdd
 ./gradlew logchangeGenerate
 
-# Release with XML
-./gradlew logchangeRelease -PgenerateChangesXml=true
+# Release the version of the project, or the one you give
+./gradlew logchangeRelease
+./gradlew logchangeRelease --versionToRelease 1.2.0
 
-# Aggregate version
-./gradlew logchangeAggregate -PaggregateVersion=2.1.0
+# Archive up to version
+./gradlew logchangeArchive --version 1.5.0
 ```
 
 ## YAML Entry Format
@@ -317,19 +316,20 @@ logchange {
 ### Complete Field Reference
 
 ```yaml
-# Required header comment
+# Optional comment
 # This file is used by logchange tool to generate CHANGELOG.md 🌳 🪓 => 🪵
 # Visit https://github.com/logchange/logchange and leave a star 🌟
 
 # Required fields
 title: "Brief description of the change"
+type: "added"  # See entry types below
+
+# Optional fields
 authors:
   - name: "Author Full Name"
     nick: "github-username"
     url: "https://github.com/github-username"
-type: "added"  # See entry types below
 
-# Optional fields
 modules:
   - "module-name"
   - "another-module"
@@ -385,7 +385,7 @@ configurations:
 | Field             | Type   | Required | Validation                                     |
 |-------------------|--------|----------|------------------------------------------------|
 | `title`           | String | ✅        | Non-empty string                               |
-| `authors`         | Array  | ✅        | At least one author with name, nick, url       |
+| `authors`         | Array  | ❌        | Objects with name, nick and url fields         |
 | `type`            | String | ✅        | Must match configured entry types              |
 | `modules`         | Array  | ❌        | Array of strings                               |
 | `merge_requests`  | Array  | ❌        | Array of integers                              |
@@ -409,7 +409,7 @@ changelog:
     
     Can contain markdown and multiple lines.
 
-  # Custom entry types (overrides defaults)
+  # Custom entry types. They replace the default ones, so list all types you want to use
   entryTypes:
     - key: "feature"
       order: 1
@@ -428,14 +428,10 @@ changelog:
     types:
       # Labels for entry type sections
       entryTypesLabels:
-        added: "Added"
-        changed: "Changed"
-        deprecated: "Deprecated"
-        removed: "Removed"
-        fixed: "Fixed"
-        security: "Security"
-        dependency_update: "Dependency Updates"
-        other: "Other"
+        feature: "New features"
+        bugfix: "Bug fixes"
+        improvement: "Improvements"
+        breaking: "Breaking changes"
       
       # Pluralization for change counts
       number_of_changes:
@@ -462,6 +458,7 @@ changelog:
     author: "([${name}](${url}) @${nick})"
     
     # Version summary templates (generated files)
+    # Every file listed here has to exist in changelog/.templates/
     version_summary_templates:
       - path: "release-notes.html"
       - path: "version-summary.json"
@@ -470,6 +467,10 @@ changelog:
     changelog_templates:
       - path: "changelog.html"
       - path: "changelog.xml"
+
+entry:
+  # Comment at the top of every new entry (since 1.19.16)
+  banner: true
 
 # Project aggregation configuration
 aggregates:
@@ -507,7 +508,7 @@ aggregates:
 
 ## Template System
 
-For a hands-on tutorial with sample Jinja templates and available objects, see the dedicated Templating Guide: [templates.md](templates.md).
+See the [Templating Guide](templates.md) for examples and all available data.
 
 ## File Structure
 
@@ -521,8 +522,8 @@ project-root/
 │   │   ├── release-notes.html
 │   │   └── version-summary.json
 │   ├── unreleased/                   # Pending changes
-│   │   ├── 001-new-feature.yml
-│   │   └── 002-bug-fix.yml
+│   │   ├── new-feature.yml
+│   │   └── bug-fix.yml
 │   ├── unreleased-1.2.0/            # Version-specific unreleased
 │   │   └── hotfix-security.yml
 │   ├── v1.0.0/                      # Released version
@@ -540,52 +541,19 @@ project-root/
 
 #### release-date.txt
 ```
-2024-08-30
+2026-12-27
 ```
 
 #### version-summary.md
 ```markdown
-## [1.2.0] - 2024-08-30
+[1.4.0] - 2026-12-27
+--------------------
 
-### Added
-- New user authentication system !123 #456 ([John Doe](https://github.com/johndoe) @johndoe)
+### Important notes
 
-### Fixed
-- Memory leak in connection pooling !124 #457 ([Jane Smith](https://github.com/jsmith) @jsmith)
+- Set OAUTH_CLIENT_ID before upgrading
 
-### Important Notes
-- Database migration required: run `migrate-auth-tables.sql`
-- Update environment variables: add OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET
+### Added (1 change)
+
+- Sign in with Google and GitHub !128 #97 ([Anna](https://github.com/anna-dev) @anna-dev)
 ```
-
-## Best Practices Summary
-
-### File Organization
-- Use descriptive filenames
-- Include sequence numbers for ordering
-- Group related changes in modules
-
-### YAML Content
-- Write clear, concise titles
-- Include all relevant authors
-- Use appropriate entry types
-- Document configuration changes
-
-### Team Workflow
-- Validate entries in CI/CD
-- Review changelog entries in PRs
-- Generate changelogs in release pipeline
-- Use version-specific unreleased directories for parallel development
-
-### Configuration
-- Customize labels and templates for your project
-- Use aggregation for multi-repository projects  
-- Archive old versions to keep directories manageable
-
----
-
-📚 For more information, see:
-- [Getting Started Guide](getting-started.md)
-- [Usage Guide](usage.md) 
-- [FAQ](faq.md)
-- [GitHub Repository](https://github.com/logchange/logchange)

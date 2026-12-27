@@ -1,35 +1,10 @@
-# logchange.github.io
+# logchange.dev
 
-https://logchange.github.io/
+Source of [logchange.dev](https://logchange.dev/), the documentation of logchange, valhalla, hofund and SecScanner2JUnit. Built with [MkDocs](https://www.mkdocs.org/) and [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/).
 
-## 📚 Organization Docs Site
+- Pages: `docs/`
+- Navigation and theme: `mkdocs.yml`
 
-This repository now hosts the *logchange documentation* site built with MkDocs (Material theme).
+How to edit pages and run the site locally: [Contributing](https://logchange.dev/contributing/).
 
-- Source docs: ./docs
-- Config: ./mkdocs.yml
-
-### Local preview
-
-```bash
-pip install -r requirements.txt
-mkdocs serve
-```
-
-### Contributing
-
-- Use the pencil icon on any page to edit directly on GitHub (it links to the file under ./docs).
-- See docs/Contributing: https://logchange.github.io/.github/contributing/
-
-### Structure
-
-- Organization overview: docs/index.md
-- Tools: docs/tools/{logchange|hofund|valhalla}
-  - getting-started.md
-  - usage.md
-  - faq.md
-  - reference.md
-
-### Deployment
-
-Publishing is automated with GitHub Actions on push to main. The workflow builds MkDocs, uploads the artifact, and deploys to GitHub Pages.
+Every pull request is built with `mkdocs build --strict`. Pushing to `main` publishes the site to GitHub Pages.

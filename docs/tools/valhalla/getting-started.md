@@ -1,191 +1,124 @@
-# 🚀 Getting Started with Valhalla
-
-> GitHub repository: [https://github.com/logchange/valhalla](https://github.com/logchange/valhalla)
-
-Welcome to Valhalla! This guide will help you get up and running with automated software releases in no time.
-
-## What is Valhalla?
-
-🌌 Valhalla is a toolkit designed to streamline the release of new versions of software. It automates the complex, error-prone process of creating releases by:
-
-- ✅ Eliminating manual release workflows
-- ⚡ Reducing time spent on repetitive tasks
-- 🛡️ Ensuring compliance with release standards
-- 🔄 Automating git operations, release creation, and merge requests
-
-## Prerequisites
-
-Before getting started, ensure you have:
-
-- **Git repository** hosted on GitLab (currently the only supported platform)
-- **GitLab access token** with appropriate permissions
-- **Docker** installed (recommended) or Python 3.x environment
-- **Basic familiarity** with YAML configuration files
-
-## Quick Installation
-
-### Option 1: Using Docker (Recommended)
-
-Valhalla is distributed as a Docker image for easy integration with CI/CD pipelines:
-
-```bash
-docker pull logchange/valhalla:1.3.0
-```
-
-### Option 2: From Source
-
-If you prefer to run Valhalla locally:
-
-```bash
-git clone https://github.com/logchange/valhalla.git
-cd valhalla
-pip install -r requirements.txt
-```
-
-## Initial Setup
-
-### 1. Create Your Configuration File
-
-Create a `valhalla.yml` file in your project root:
-
-```yaml
-# This file is used by valhalla tool to create release 🌌
-# Visit https://github.com/logchange/valhalla and leave a star 🌟
-
-git_host: gitlab  # Currently only GitLab is supported
-
-# Define actions to execute before creating the release
-commit_before_release:
-  enabled: true
-  username: "Release Bot"
-  email: "releases@yourcompany.com"
-  msg: "Preparing release {VERSION}"
-  before:
-    - echo "Building changelog for version {VERSION}"
-    - mkdir -p releases/v{VERSION}
-    - echo "Release {VERSION}" > releases/v{VERSION}/notes.md
-
-# Configure the release itself
-release:
-  description:
-    from_command: "cat releases/v{VERSION}/notes.md"
-
-# Optional: Create merge request after release
-merge_request:
-  enabled: true
-  title: "Release {VERSION} completed"
-  description: "Automated release of version {VERSION}"
-```
-
-### 2. Set Up Access Token
-
-Create a GitLab access token with the following scopes:
-- `api` - Full API access
-- `write_repository` - Write access to repository
-
-**Add the token to your CI/CD environment:**
-
-```bash
-# In GitLab CI/CD variables
-VALHALLA_TOKEN=your_gitlab_token_here
-```
-
-### 3. Configure GitLab CI/CD
-
-Add this job to your `.gitlab-ci.yml`:
-
-```yaml
-# Add release stage
-stages:
-  - build
-  - test
-  - release  # Add this stage
-
-# Configure workflow rules
-workflow:
-  rules:
-    - if: $CI_COMMIT_BRANCH =~ /^release-*/ && $CI_COMMIT_TITLE !~ /.*VALHALLA SKIP.*/
-    - if: $VALHALLA_RELEASE_CMD =~ /^release-*/ && $CI_COMMIT_TITLE !~ /.*VALHALLA SKIP.*/
-    # ... your other workflow rules
-
-# Valhalla release job
-valhalla_release:
-  stage: release
-  image: logchange/valhalla:1.3.0
-  dependencies: []  # Prevent artifact conflicts
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: never
-    - if: $CI_COMMIT_BRANCH =~ /^release-*/ && $CI_COMMIT_TITLE !~ /.*VALHALLA SKIP.*/
-    - if: $VALHALLA_RELEASE_CMD =~ /^release-*/ && $CI_COMMIT_TITLE !~ /.*VALHALLA SKIP.*/
-```
-
-### 4. Update .gitignore
-
-Add these rules to prevent committing unwanted files:
-
-```gitignore
-### Valhalla ###
-.m2/
-```
-
-## Your First Release
-
-### Method 1: Release Branch (Recommended)
-
-1. **Create a release branch:**
-   ```bash
-   git checkout -b release-1.0.0
-   git push origin release-1.0.0
-   ```
-
-2. **Valhalla automatically detects the branch** and starts the release process! 🚀
-
-### Method 2: Environment Variable
-
-1. **Set the release command:**
-   ```bash
-   export VALHALLA_RELEASE_CMD=release-1.0.0
-   ```
-
-2. **Push any commit** to trigger the release process.
-
-## What Happens During a Release?
-
-When Valhalla runs, it follows this workflow:
-
-1. 🔍 **Detect version** from branch name or environment variable
-2. 🔑 **Authenticate** using your GitLab token
-3. ⚙️ **Load configuration** from `valhalla.yml`
-4. 📝 **Execute pre-release scripts** (if configured)
-5. 🏷️ **Create GitLab release** with description and assets
-6. 📝 **Execute post-release scripts** (if configured)
-7. 🔄 **Create merge request** (if enabled)
-
-## Version Format
-
-Valhalla extracts version numbers from branch names:
-
-- `release-1.2.3` → Version: `1.2.3`
-- `release-2.0.0-RC1` → Version: `2.0.0-RC1`
-- `release-hotfix-1.2.4` → Version: `1.2.4` (uses hotfix config)
-
-## Next Steps
-
-Now that you have Valhalla up and running:
-
-1. 📖 Read the [Usage Guide](usage.md) for advanced configuration options
-2. ❓ Check the [FAQ](faq.md) for common questions and troubleshooting
-3. 📚 Explore the [Reference](reference.md) for complete configuration details
-
-## Need Help?
-
-- 🐛 **Issues:** [GitHub Issues](https://github.com/logchange/valhalla/issues)
-- 📖 **Documentation:** Check our other guides in this repository
-- ⭐ **Like Valhalla?** Give us a star on [GitHub](https://github.com/logchange/valhalla)!
-
+---
+description: Set up valhalla on GitHub Actions or GitLab CI/CD and make the first release by pushing a branch.
 ---
 
-**Ready to automate your releases?** 🌌 Let Valhalla handle the complexity while you focus on building great software!
+# Getting Started with valhalla
+
+You need a repository on GitHub or GitLab, an access token, and two files to copy. If you want release notes generated from a changelog too, start with the [setup with logchange](../../together.md).
+
+!!! tip "Try it on a test repository first"
+
+    valhalla has no dry-run mode. Every run creates a real tag and a real release.
+
+## 1. Create an access token
+
+=== "GitHub"
+
+    Create a personal access token or a GitHub App token that can write **contents** and **pull requests** in the repository. Save it as the Actions secret `VALHALLA_TOKEN`.
+
+=== "GitLab"
+
+    Create a token with the `api` and `write_repository` scopes. Save it in **Settings > CI/CD > Variables** as `VALHALLA_TOKEN` and mark it as masked. If you also protect it, protect the `release-*` branches, otherwise the job will not see it.
+
+## 2. Describe the release
+
+```yaml title="valhalla.yml"
+git_host: github # or gitlab
+
+commit_before_release:
+  enabled: True
+  msg: "Release {VERSION}"
+  before:
+    - echo "{VERSION}" > version.txt
+
+release:
+  description:
+    from_command: "echo 'Release {VERSION}'"
+
+merge_request:
+  enabled: True
+  title: "Release {VERSION}"
+```
+
+Commands in `before` run one after another, and all files they change are committed. Replace the `echo` with what your project needs, for example `npm version {VERSION} --no-git-tag-version`.
+
+If your default branch on GitHub is not `main`, add [`target_branch`](reference.md#target_branch) to `merge_request`.
+
+## 3. Add the CI job
+
+=== "GitHub Actions"
+
+    ```yaml title=".github/workflows/release.yml"
+    name: Release
+
+    on:
+      push:
+        branches:
+          - 'release-*'
+
+    jobs:
+      valhalla:
+        if: github.event.created # only when the branch is new, not after commits made by valhalla
+        runs-on: ubuntu-latest
+        container:
+          image: logchange/valhalla:1.15.0
+        permissions:
+          contents: write
+          pull-requests: write
+        env:
+          VALHALLA_TOKEN: ${{ secrets.VALHALLA_TOKEN }}
+        steps:
+          - uses: actions/checkout@v7
+            with:
+              fetch-depth: 0
+          - run: |
+              git config --global --add safe.directory "$PWD"
+              valhalla
+    ```
+
+=== "GitLab CI/CD"
+
+    ```yaml title=".gitlab-ci.yml"
+    stages:
+      - release
+
+    valhalla:
+      stage: release
+      image: logchange/valhalla:1.15.0
+      # without artifacts from other jobs, because valhalla commits all new files
+      dependencies: []
+      rules:
+        - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "schedule"
+          when: never
+        - if: $CI_COMMIT_BRANCH =~ /^release-/ && $CI_COMMIT_TITLE !~ /VALHALLA SKIP/
+      script:
+        - git switch -C "$CI_COMMIT_BRANCH" # GitLab checks out a commit, valhalla needs a branch
+        - valhalla
+    ```
+
+    If your pipeline has `workflow: rules`, allow `release-*` branches there as well.
+
+valhalla pushes its own commits to the release branch. The conditions above make sure that they do not start another release. In GitLab they use `[VALHALLA SKIP]`, which valhalla adds to its commit messages.
+
+## 4. Release
+
+Commit these files to the default branch, then:
+
+```bash
+git switch -c release-1.0.0
+git push origin release-1.0.0
+```
+
+Open the pull request that valhalla creates. When the release is ready, you will find a comment there.
+
+After merging, delete the branch. valhalla stops when it finds another `release-*` branch, because two releases at once lead to conflicts.
+
+## Something went wrong?
+
+Read the comments in the pull request first, that is where errors go. Then delete the release branch, and the tag if it was created, fix the problem on the default branch and push the release branch again. The [FAQ](faq.md#troubleshooting) lists common errors.
+
+## What next
+
+- [Hotfix and other kinds of releases](usage.md#release-types)
+- [One configuration for many repositories](usage.md#configuration-inheritance)
+- [All options](reference.md)

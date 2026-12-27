@@ -1,198 +1,144 @@
-# Jinja templating guide
+---
+description: Generate release notes and changelogs in your own format, such as HTML, with Jinja templates in logchange.
+---
 
-**This guide explains how to use Jinja2 templates to customize:**
+# Templating Guide
 
-  - the main changelog generated from all versions (**changelog templates**), and
-  - per‑version release summaries (**version‑summary templates**).
+`CHANGELOG.md` and `version-summary.md` have a format that suits most projects. When you need another one, for example HTML for a website or shorter notes for a chat, add a template.
 
-**Note:** Jinja support is implemented with Jinjava. Most Jinja2 syntax works (loops, if, filters). Trim/lstrip blocks are enabled, so whitespace behaves similarly to standard Jinja2.
+!!! warning "Use the Maven or Gradle plugin for templates"
 
-### Quick start
+    In version 1.21.0 the CLI and the Docker image fail on custom templates with `InstantiationException: com.hubspot.jinjava.lib.exptest.IsDefinedExpTest`. The Maven plugin works correctly. It also works in projects without `pom.xml`: `mvn dev.logchange:logchange-maven-plugin:1.21.0:generate`.
 
-1) Create the templates folder
-Place your templates under: `changelog/.templates/`
+If you only want to change labels or the format of a single line, you do not need a template. See [Configuration](usage.md#configuration).
 
-2) Add configuration in `changelog/logchange-config.yml`
+## Quick start
 
-```yaml
+**1.** Create `changelog/.templates/release-notes.html`:
+
+```jinja title="changelog/.templates/release-notes.html"
+<h2>Version {{ version.version }}, {{ version.releaseDateTime }}</h2>
+{% for group in version.entriesGroups %}
+{% if group.notEmpty %}
+<h3>{{ group.type.key | capitalize }}</h3>
+<ul>
+{% for entry in group.entries %}
+  <li>{{ entry.title.value }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
+```
+
+**2.** Add it to the configuration:
+
+```yaml title="changelog/logchange-config.yml"
+changelog:
   templates:
-    # Controls how single entries and authors are rendered in default MD generators
-    entry: "${prefix}${title} ${merge_requests} ${issues} ${links} ${authors}"
-    author: "([${name}](${url}) @${nick})"
-
-    # Generate additional files for each released version using a Jinja template
     version_summary_templates:
-      # Path is relative to changelog/.templates
-      - path: my-version-summary.md
+      - path: release-notes.html
+```
 
-    # Generate a top‑level file from the entire changelog using a Jinja template
+**3.** Run `mvn logchange:generate`. The result is in the directory of every version:
+
+```html title="changelog/v1.4.0/release-notes.html"
+<h2>Version 1.4.0, 2026-12-27</h2>
+<h3>Added</h3>
+<ul>
+  <li>Sign in with Google and GitHub</li>
+</ul>
+```
+
+## Two kinds of templates
+
+| Option | Rendered | Result |
+|--------|----------|--------|
+| `version_summary_templates` | once for every version | `changelog/vX.Y.Z/<file name>` |
+| `changelog_templates` | once for the whole project | `<file name>` next to `CHANGELOG.md` |
+
+Paths are relative to `changelog/.templates/`. The result has the same name as the template, so name it `release-notes.html`, not `release-notes.html.j2`. A template called `version-summary.md` or `CHANGELOG.md` replaces the default file.
+
+## Example: version summary in Markdown
+
+```jinja title="changelog/.templates/my-version-summary.md"
+# Release {{ version.version }} ({{ version.releaseDateTime }})
+{% for entry in version.entries %}
+{% for note in entry.importantNotes %}
+
+> **Important:** {{ note.value }}
+{% endfor %}
+{% endfor %}
+{% for group in version.entriesGroups %}
+{% if group.notEmpty %}
+
+## {{ group.type.key | capitalize }}
+
+{% for entry in group.entries %}
+- {{ entry.title.value }}{% for issue in entry.issues %} #{{ issue }}{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if version.configurations %}
+
+## Configuration changes
+
+| Key | Action | Default value | Description |
+| --- | --- | --- | --- |
+{% for cfg in version.configurations %}
+| `{{ cfg.key }}` | {{ cfg.action.action }} | `{{ cfg.defaultValue }}` | {{ cfg.description }} |
+{% endfor %}
+{% endif %}
+```
+
+## Example: the whole changelog
+
+```jinja title="changelog/.templates/my-changelog.md"
+# Changelog
+{% for v in changelog.versions %}
+
+## {{ v.version }}{% if v.releaseDateTime %} ({{ v.releaseDateTime }}){% endif %}
+
+
+{% for entry in v.entries %}
+- **{{ entry.type.key }}**: {{ entry.title.value }}
+{% endfor %}
+{% endfor %}
+```
+
+```yaml title="changelog/logchange-config.yml"
+changelog:
+  templates:
     changelog_templates:
-      # Path is relative to changelog/.templates
       - path: my-changelog.md
 ```
 
-3) Place your template files:
+## Available data
 
-   - `changelog/.templates/my-version-summary.md`
-   - `changelog/.templates/my-changelog.md`
+Templates use [Jinjava](https://github.com/HubSpot/jinjava), which supports most of the Jinja2 syntax. The inline form `for ... if ...` does not work, put an `if` inside the loop.
 
-4) Run logchange as usual
+A version summary gets the object `version`, a changelog template gets `changelog` with the list `changelog.versions`.
 
-   - `logchange generate` or `mvn logchange:generate`
+| Expression | Content |
+|------------|---------|
+| `version.version` | Number of the version |
+| `version.releaseDateTime` | Release date |
+| `version.entries` | All entries of the version |
+| `version.entriesGroups` | Entries grouped by type: `group.type.key`, `group.entries`, `group.notEmpty` |
+| `version.configurations` | Configuration changes: `type`, `key`, `defaultValue`, `description`, `moreInfo`, `action.action` |
 
-### Where generated files are written
+Each entry has:
 
-#### Version‑summary templates
-For each version `X.Y.Z`, every template listed under `templates.version_summary_templates` is rendered to a file placed next to version-summary.md inside that version directory:
-`changelog/vX.Y.Z/<outputFileName>`
+| Expression | Content |
+|------------|---------|
+| `entry.title.value` | Title |
+| `entry.type.key` | Type, for example `added` |
+| `entry.issues` | List of issue numbers |
+| `entry.mergeRequests` | List of merge requests |
+| `entry.authors` | List of authors |
+| `entry.links` | List of links |
+| `entry.modules` | List of modules |
+| `entry.importantNotes` | Important notes, text in `note.value` |
+| `entry.configurations` | Configuration changes, as above |
 
-The output file name is the file name part of the path you configured. **logchange** treats the configured path as a literal file name (it does not strip extensions like .j2). If you want the output to be `my-version-summary.md`, name the template `my-version-summary.md`.
-
-**Note:** If you name your template `version-summary.md`, the output file will overwrite the default `version-summary.md` file.
-
-#### Changelog templates (main changelog)
-Every template listed under `templates.changelog_templates` is rendered **once for the whole project** and saved at the repository root (next to `CHANGELOG.md`): <repo_root>/<outputFileName>
-
-The output file name is the file name part of the path you configured. If you want the output to be `my-changelog.md`, name the template `my-changelog.md` (**logchange** treats the configured path as a literal file name).
-
-**Important:** Unlike version-summary templates, changelog templates do NOT write into each version directory.
-
-**Note:** If you name your template `CHANGELOG.md`, the output file will overwrite the default `CHANGELOG.md` file.
-
-
-### Objects available to templates
-
-logchange exposes strongly‑typed domain objects to the template context:
-
-#### For changelog_templates (whole project):
-
-**changelog** — type: [dev.logchange.core.domain.changelog.model.Changelog](https://github.com/logchange/logchange/blob/master/logchange-core/src/main/java/dev/logchange/core/domain/changelog/model/Changelog.java)
-
-**Useful properties/methods:**
-
-   - versions: Iterable<ChangelogVersion>
-   - archives: ChangelogArchives (optional historical content)
-
-#### For version_summary_templates (single release):
-
-**version** — type: [dev.logchange.core.domain.changelog.model.version.ChangelogVersion](https://github.com/logchange/logchange/blob/master/logchange-core/src/main/java/dev/logchange/core/domain/changelog/model/version/ChangelogVersion.java)
-
-**Useful properties/methods:**
-
-   - version: [dev.logchange.core.domain.changelog.model.version.Version](https://github.com/logchange/logchange/blob/master/logchange-core/src/main/java/dev/logchange/core/domain/changelog/model/version/Version.java)
-   - releaseDateTime: java.time-like value stringified in output
-   - entriesGroups: List<ChangelogVersionEntriesGroup> Each group has:
-      - type: display name of the group (e.g., Added, Removed, Fixed, etc.)
-      - notEmpty: boolean
-      - entries: List<ChangelogEntry>
-   - `getEntries():` all entries (flattened)
-   - `getEntriesWithOrder():` stream of entries respecting original ordering
-   - `getConfigurations(): List<ChangelogEntryConfiguration>` (useful to build a configuration changes table)
-   - `getDetachedImportantNotes(): Stream<DetachedImportantNote>`
-   - `getDetachedConfigurations(): Stream<DetachedConfiguration>`
-
-**Note:** Jinjava can iterate over Java Lists and, in most cases, Streams. If a Stream does not iterate in your environment, prefer the list-returning helpers like getEntries() or getConfigurations().
-
-### Sample Jinja template — Version summary (Markdown)
-
-Place at `changelog/.templates/my-version-summary.md`
-
-```jinja
-<!-- Prevents auto-formatting in some IDEs -->
-<!-- @formatter:off -->
-<!-- noinspection -->
-
-### {{ version.version }}{% if version.releaseDateTime %} - {{ version.releaseDateTime }}{% endif %}
-
-{% set total = 0 %}
-{% for group in version.entriesGroups %}
-  {% if group.notEmpty %}
-### {{ group.type }} ({{ group.entries | length }} change{% if (group.entries | length) != 1 %}s{% endif %})
-{% for entry in group.entries %}
-- {{ entry }}
-{% endfor %}
-  {% set total = total + (group.entries | length) %}
-
-  {% endif %}
-{% endfor %}
-
-{% set notes = version.detachedImportantNotes %}
-{% if notes %}
-### Important notes
-{% for note in notes %}
-- {{ note.message }}
-{% endfor %}
-{% endif %}
-
-{% set configs = version.configurations %}
-{% if configs and (configs | length) > 0 %}
-### Configuration changes
-
-| Type: {{ configs[0].type }} |
-| --- |
-{% for cfg in configs %}
-| <ul><li>{{ cfg.action }} `{{ cfg.property }}`{% if cfg.defaultValue %} with default value: `{{ cfg.defaultValue }}`{% endif %}</li><li>Description: {{ cfg.description }}</li></ul> |
-{% endfor %}
-{% endif %}
-```
-
-### Sample Jinja template — Main changelog (Markdown)
-
-Place at `changelog/.templates/my-changelog.md`
-```jinja
-<!-- Prevents auto-formatting in some IDEs -->
-<!-- @formatter:off -->
-<!-- noinspection -->
-
-<!-- This file is automatically generated by logchange tool -->
-<!-- Visit https://github.com/logchange/logchange and leave a star -->
-<!-- DO NOT MODIFY THIS FILE MANUALLY -->
-
-{% for v in changelog.versions %}
-{% set is_unreleased = (v.version | string) == 'unreleased' %}
-[{{ 'unreleased' if is_unreleased else v.version }}]{% if not is_unreleased and v.releaseDateTime %} - {{ v.releaseDateTime }}{% endif %}
---------------------
-
-{% set notes = v.detachedImportantNotes %}
-{% if notes %}
-### Important notes
-{% for note in notes %}
-- {{ note.message }}
-{% endfor %}
-{% endif %}
-
-{% for group in v.entriesGroups %}
-  {% if group.notEmpty %}
-### {{ group.type }} ({{ group.entries | length }} change{% if (group.entries | length) != 1 %}s{% endif %})
-{% for entry in group.entries %}
-- {{ entry }}
-{% endfor %}
-
-  {% endif %}
-{% endfor %}
-
-{% set configs = v.configurations %}
-{% if configs and (configs | length) > 0 %}
-### Configuration changes
-
-| Type: {{ configs[0].type }} |
-| --- |
-{% for cfg in configs %}
-| <ul><li>{{ cfg.action }} `{{ cfg.property }}`{% if cfg.defaultValue %} with default value: `{{ cfg.defaultValue }}`{% endif %}</li><li>Description: {{ cfg.description }}</li></ul> |
-{% endfor %}
-{% endif %}
-
-
-{% endfor %}
-```
-
-### Tips and gotchas
-
-- File locations:
-   - Templates are always loaded from changelog/.templates/<path>.
-   - For changelog_templates, the output path is <repo_root>/<fileNameFromPath>.
-   - For version_summary_templates, the output path is changelog/vX.Y.Z/<fileNameFromPath>.
-- Start simple: you can rely on Java objects’ toString for ChangelogEntry ({{ entry }}) to get the default entry format.
-- Need HTML instead of Markdown? Use an .html extension in your template file name and write HTML.
-- Whitespace: Jinjava is configured with trimBlocks and lstripBlocks to make template whitespace predictable.
-- Missing fields? Open an issue describing what you need. The domain models are in [logchange-core/src/main/java/dev/logchange/core/domain/changelog/model](https://github.com/logchange/logchange/tree/master/logchange-core/src/main/java/dev/logchange/core/domain/changelog/model).
+The full model is in the [source code](https://github.com/logchange/logchange/tree/main/logchange-core/src/main/java/dev/logchange/core/domain/changelog/model). Are you missing something? [Open an issue](https://github.com/logchange/logchange/issues).

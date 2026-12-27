@@ -1,0 +1,66 @@
+:root {
+  --md-primary-fg-color: #211c38;
+  --md-primary-fg-color--light: #3a3160;
+  --md-primary-fg-color--dark: #16122a;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #5638d6;
+  --md-accent-fg-color: #7a5cff;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #b3a2ff;
+  --md-accent-fg-color: #cabfff;
+}
+
+.lc-hero {
+  max-width: 44rem;
+  margin: 1.5rem 0 2rem;
+}
+
+.md-typeset .lc-hero h1 {
+  margin-bottom: 0.8rem;
+  color: var(--md-default-fg-color);
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.lc-hero > p {
+  font-size: 0.95rem;
+}
+
+/* The header color is too dark for buttons, especially in dark mode */
+.md-typeset .md-button {
+  margin: 0.4rem 0.4rem 0 0;
+  border-color: var(--md-typeset-a-color);
+  color: var(--md-typeset-a-color);
+}
+
+.md-typeset .md-button--primary {
+  border-color: #5638d6;
+  background-color: #5638d6;
+  color: #ffffff;
+}
+
+.md-typeset .md-button:is(:focus, :hover) {
+  border-color: #7a5cff;
+  background-color: #7a5cff;
+  color: #ffffff;
+}
+
+/* Four cards in two rows instead of three and one */
+@media screen and (min-width: 60em) {
+  .md-typeset .lc-tools.grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.lc-usedby {
+  padding: 0.6rem 0.9rem;
+  border-left: 0.2rem solid var(--md-accent-fg-color);
+  background-color: var(--md-code-bg-color);
+}
