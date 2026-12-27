@@ -4,7 +4,7 @@ description: Properties, metrics, labels, environment variables and Java API of 
 
 # hofund Reference
 
-Everything here applies to hofund 3.1.0. For explanations and examples see the [Usage Guide](usage.md).
+Everything here applies to hofund 3.1.3. For explanations and examples see the [Usage Guide](usage.md).
 
 ## Properties
 
@@ -36,7 +36,7 @@ These values come from `git.properties` if you use the [git-commit-id plugin](ge
 | `hofund_git_info` | always `1` | Commit, branch and build |
 | `hofund_java_info` | always `1` | Java version and vendor |
 | `hofund_os_info` | always `1` | Operating system |
-| `hofund_webserver_info` | always `1` | Version of Tomcat. For other servers see the [FAQ](faq.md#required-a-bean-of-type-hofundwebserverinfoprovider) |
+| `hofund_webserver_info` | always `1` | Name and version of the web server. Available with embedded Tomcat or with your own [`HofundWebServerInfoProvider`](#hofundwebserverinfoprovider) bean |
 | `hofund_node`, `hofund_edge` | always `1` | Nodes and lines for the Grafana graph |
 
 ### Labels of `hofund_connection`
@@ -75,7 +75,7 @@ hofund writes the name of the variable for each connection to the log at startup
 
 ## Java API
 
-All classes are in `dev.logchange.hofund.connection`. hofund finds beans of these types:
+Classes for connections are in `dev.logchange.hofund.connection`. hofund finds beans of these types:
 
 | Type | Use it for |
 |------|------------|
@@ -141,6 +141,17 @@ HofundConnectionResult.http(Status.DOWN, HofundConnectionResult.UNKNOWN)
 ### `HofundConnectionsTable`
 
 A ready bean. `print()` checks all connections and returns them as a text table. It also logs an error for each service older than required.
+
+### `HofundWebServerInfoProvider`
+
+Return the name and version of a web server other than embedded Tomcat. The classes are in `dev.logchange.hofund.web`:
+
+```java
+@Bean
+public HofundWebServerInfoProvider webServerInfo() {
+    return () -> HofundWebServerInfo.create("Jetty", "12.1.0");
+}
+```
 
 ## Resource filtering
 

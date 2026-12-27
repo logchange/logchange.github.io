@@ -79,11 +79,13 @@ The job was started on a branch without the `release-` prefix, and `VALHALLA_REL
 
 ### Version to release is empty
 
-The branch is named just `release-`, but `version.from_command` is missing or prints nothing. Add the version to the branch name or fix the command.
+The branch is named just `release-`, but `version.from_command` is missing, fails or prints nothing. Add the version to the branch name or fix the command.
 
 ### Executing command ... finished with code
 
-One of your commands in `before` failed, and the release was stopped. The comment shows the command and what it wrote to the error stream. Maven and some other tools write errors to the standard output, so look for the full output in the job log. To try again:
+One of your commands failed. The comment shows it as it is written in `valhalla.yml`, with a link to the job log, where you can find its output.
+
+If the command comes from `release.description`, the release was not stopped, see [The release has an empty description](#the-release-has-an-empty-description). In other cases it was stopped. To try again:
 
 1. Delete the release branch, and the tag if it was created.
 2. Fix the problem on the default branch.
@@ -92,6 +94,10 @@ One of your commands in `before` failed, and the release was stopped. The commen
 ### Failed to push to remote
 
 The token cannot push to the release branch. Check its permissions and the protection rules for `release-*` branches.
+
+### HEAD is a detached symbolic reference
+
+GitLab checks out a commit instead of a branch, and valhalla older than 1.15.1 cannot push then. Use a newer image.
 
 ### detected dubious ownership in repository
 
