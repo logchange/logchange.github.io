@@ -280,6 +280,59 @@ aggregates:
 mvn logchange:aggregate -DaggregateVersion=2.1.0
 ```
 
+#### Private Repositories
+
+> Available since logchange 1.21.0
+
+When the `url` requires authentication, add `headers` to the project. They are sent as HTTP headers when downloading the
+archive. Keep tokens in environment variables and reference them as `${NAME}`, never write them directly in
+`logchange-config.yml`. Variables are replaced only in values of `headers`. Never put a token in the `url`, because it
+is printed in the logs.
+
+**GitHub** - use the API url (`main` at the end is the branch) and a token with read access to the repository contents:
+
+```yaml
+aggregates:
+  projects:
+    - name: backend
+      url: https://api.github.com/repos/my-org/backend/tarball/main
+      type: tar.gz
+      input_dir: changelog
+      headers:
+        Authorization: Bearer ${CHANGELOG_TOKEN}
+```
+
+The `GITHUB_TOKEN` created automatically by GitHub Actions has access only to the repository of the workflow. To
+aggregate other private repositories, use a personal access token or a GitHub App token, save it as a secret and pass it
+to the step with `env`.
+
+**GitLab** - use the API url (`42` is the project id) and a token with the `read_api` scope:
+
+```yaml
+aggregates:
+  projects:
+    - name: backend
+      url: https://gitlab.com/api/v4/projects/42/repository/archive.tar.gz?sha=main
+      type: tar.gz
+      input_dir: changelog
+      headers:
+        PRIVATE-TOKEN: ${CHANGELOG_TOKEN}
+```
+
+In GitLab CI/CD you can use `JOB-TOKEN: ${CI_JOB_TOKEN}` instead, if the aggregated project allows access with a job
+token from your project and the user who runs the pipeline has access to the aggregated project.
+
+Good to know:
+
+- Always use an `https` url. With `http` the token is sent unencrypted, even if the server then redirects to `https`
+- The command fails when an environment variable used in `headers` is not set or is empty
+- Environment variables are read only by the `aggregate` command, other commands work without them
+- Headers are not sent to another host or port when the server redirects the download, and a redirect to another
+  protocol (e.g. from `http` to `https`) fails
+- `logchange-config.yml` decides which environment variables are sent and where, so do not run `aggregate` with secrets
+  on a configuration from an untrusted source (e.g. a pull request from a fork)
+- Do not publish logs of `gradle --debug`, they contain values of the headers
+
 ## Multi-Version Development
 
 ### Dedicated Unreleased Directories

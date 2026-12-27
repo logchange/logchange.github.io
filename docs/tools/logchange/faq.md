@@ -342,6 +342,23 @@ aggregates:
 
 Then run: `mvn logchange:aggregate -DaggregateVersion=2.1.0`
 
+### Q: Can I aggregate changelogs from private repositories?
+
+**A:** Yes, since logchange 1.21.0. Add `headers` with a token taken from an environment variable:
+
+```yaml
+aggregates:
+  projects:
+    - name: backend
+      url: https://api.github.com/repos/company/backend/tarball/main
+      type: tar.gz
+      input_dir: changelog
+      headers:
+        Authorization: Bearer ${CHANGELOG_TOKEN}
+```
+
+See [Private Repositories](usage.md#private-repositories) for a GitLab example, required tokens and security notes.
+
 ### Q: Can I customize the output format beyond markdown?
 
 **A:** Yes, create custom templates:
