@@ -88,7 +88,7 @@ From installation to a finished `CHANGELOG.md` in about two minutes:
 
     🪵 **logchange** keeps every change in its own YAML file and builds `CHANGELOG.md` and release notes from them. It works with any language: CLI, Docker, Maven and Gradle.
 
-    [Get to know logchange](tools/logchange/index.md)
+    [Get to know logchange](tools/logchange/index.md) or [compare ways to stop the conflicts](guides/changelog-merge-conflicts.md)
 
 -   **"Only one person knows how to do a release"**
 
@@ -96,7 +96,7 @@ From installation to a finished `CHANGELOG.md` in about two minutes:
 
     🌌 **valhalla** turns the release checklist into a file. Push a `release-1.4.0` branch and it commits, tags, publishes the release and opens the pull request. GitHub and GitLab.
 
-    [Get to know valhalla](tools/valhalla/index.md)
+    [Get to know valhalla](tools/valhalla/index.md) or [release a Maven project in GitLab](guides/gitlab-release-from-branch.md)
 
 -   **"Something is down, but what?"**
 
@@ -104,7 +104,7 @@ From installation to a finished `CHANGELOG.md` in about two minutes:
 
     🗡️ **hofund** makes each Spring Boot application report which databases, APIs and queues it can reach. Grafana draws the live map of your system.
 
-    [Get to know hofund](tools/hofund/index.md)
+    [Get to know hofund](tools/hofund/index.md) or [compare ways to find a broken connection](guides/spring-boot-connection-monitoring.md)
 
 -   **"Nobody opens the security report"**
 

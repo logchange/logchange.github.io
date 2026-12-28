@@ -1,5 +1,5 @@
 ---
-title: logchange
+title: logchange, a changelog without merge conflicts
 description: Keep a changelog without merge conflicts. Every change is a small YAML file, and CHANGELOG.md and release notes are generated from them.
 ---
 
@@ -92,6 +92,8 @@ Using it too? [Tell us](https://github.com/logchange/logchange/issues) and we wi
 | people read your changelog: users, support, operations | commit messages are enough for your readers |
 | several people work on one repository | you work alone and conflicts do not happen |
 | you want changes described by the person who made them | you want notes generated from commits, with no extra file |
+
+Changie, Towncrier and Changesets also keep one file per change. [See how they compare](../../guides/changelog-merge-conflicts.md).
 
 ## Next step
 

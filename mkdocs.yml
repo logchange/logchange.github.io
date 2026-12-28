@@ -120,6 +120,10 @@ extra:
 
 nav:
   - Home: index.md
+  - Guides:
+      - Conflicts in CHANGELOG.md: guides/changelog-merge-conflicts.md
+      - Broken connections in Spring Boot: guides/spring-boot-connection-monitoring.md
+      - Release from a branch in GitLab: guides/gitlab-release-from-branch.md
   - 🪵 logchange:
       - tools/logchange/index.md
       - Getting Started: tools/logchange/getting-started.md
