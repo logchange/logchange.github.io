@@ -1,5 +1,5 @@
 ---
-title: hofund
+title: hofund, a live map of Spring Boot services and their connections
 description: Live map of your Spring Boot system. Each application reports its version and the state of its databases, APIs and queues to Prometheus and Grafana.
 ---
 
@@ -58,6 +58,8 @@ Databases are found automatically, with no code at all.
 | you run several Spring Boot applications that depend on each other | you have a single application, Actuator health is enough |
 | you use Prometheus, or plan to | your monitoring does not read Prometheus metrics |
 | you want to know which connection is broken | you need traces of single requests, use OpenTelemetry |
+
+[See how hofund compares](../../guides/spring-boot-connection-monitoring.md) with your own metric and the Tempo service graph.
 
 ## Versions
 

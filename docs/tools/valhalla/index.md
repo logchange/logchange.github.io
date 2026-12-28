@@ -1,5 +1,5 @@
 ---
-title: valhalla
+title: valhalla, releases on GitHub and GitLab by pushing a branch
 description: Release software by pushing a branch. valhalla updates files, creates the tag and release and opens the pull request on GitHub and GitLab.
 ---
 
@@ -91,6 +91,8 @@ Warnings and errors are added as comments to the pull request. When a command fa
 | **GitLab**, also self-managed | ✅ | ✅ | links |
 
 It runs as a job in GitHub Actions or GitLab CI/CD, from the `logchange/valhalla` image. There is no server to maintain.
+
+For Maven in GitLab there is a [complete setup to copy](../../guides/gitlab-release-from-branch.md), with a comparison of other release tools.
 
 ## See it in a real project
 
