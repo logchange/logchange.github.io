@@ -207,7 +207,7 @@ logchange archive [options]
 <plugin>
     <groupId>dev.logchange</groupId>
     <artifactId>logchange-maven-plugin</artifactId>
-    <version>1.21.0</version>
+    <version>1.21.1</version>
     <configuration>
         <inputDir>changelog</inputDir>
         <outputFile>CHANGELOG.md</outputFile>
@@ -293,8 +293,7 @@ logchange {
 | `logchangeLint`      | Validates YML files and config             |
 | `logchangeRelease`   | Creates release by moving unreleased files |
 | `logchangeArchive`   | Archives released versions                 |
-
-To aggregate projects use the CLI or Maven. In version 1.21.0 the `logchangeAggregate` task makes a release instead.
+| `logchangeAggregate` | Aggregates projects (since 1.21.1, older versions make a release instead) |
 
 **Examples:**
 ```bash
@@ -309,6 +308,9 @@ To aggregate projects use the CLI or Maven. In version 1.21.0 the `logchangeAggr
 
 # Archive up to version
 ./gradlew logchangeArchive --version 1.5.0
+
+# Aggregate projects
+./gradlew logchangeAggregate --aggregateVersion 2.1.0
 ```
 
 ## YAML Entry Format
