@@ -4,7 +4,7 @@ description: Properties, metrics, labels, environment variables and Java API of 
 
 # hofund Reference
 
-Everything here applies to hofund 3.1.3. For explanations and examples see the [Usage Guide](usage.md).
+Everything here applies to hofund 3.1.5. For explanations and examples see the [Usage Guide](usage.md).
 
 ## Properties
 

@@ -39,19 +39,13 @@ Add the starter. This version is for Spring Boot 4, for Spring Boot 3.3 to 3.5 s
 <dependency>
     <groupId>dev.logchange.hofund</groupId>
     <artifactId>hofund-spring-boot-starter</artifactId>
-    <version>3.1.3</version>
+    <version>3.1.5</version>
 </dependency>
 ```
 
 You also need `spring-boot-starter-actuator` and `micrometer-registry-prometheus`, and the application has to have a name:
 
 ```yaml title="application.yml"
-spring:
-  datasource:
-    hikari:
-      connection-timeout: 2000 # milliseconds, the default is 30 seconds
-      validation-timeout: 1000 # has to be shorter than connection-timeout
-
 management:
   endpoints:
     web:
@@ -65,11 +59,9 @@ hofund:
       version: "1.4.0"
 ```
 
-!!! warning "Keep the connection timeout short"
+Every `DataSource` is checked with no code. Since hofund 3.1.4 a database that does not answer is reported as `0` within 2 seconds. With an older version, also 2.x for Spring Boot 3, [make the timeouts of the connection pool shorter](../tools/hofund/faq.md#all-metrics-disappear-when-a-database-is-down).
 
-    hofund checks connections [while Prometheus collects metrics](../tools/hofund/faq.md#when-are-connections-checked). When a database is down, the connection pool of Spring Boot waits 30 seconds by default, longer than Prometheus, which gives up after 10. You would then lose all metrics of the application instead of seeing `0`. The time of all checks together has to be shorter than `scrape_timeout`. These settings apply to the whole application, so choose values that are also good for its normal work. If you create `DataSource` beans yourself, set the timeouts on each of them.
-
-Every `DataSource` is checked with no code. An API takes one bean:
+An API takes one bean:
 
 ```java
 @Bean
@@ -79,6 +71,10 @@ public SimpleHofundHttpConnection paymentApi() {
 ```
 
 [Queues and other connections](../tools/hofund/usage.md#queue-connections) take a short function that uses the client you already have.
+
+!!! note "Many connections in one application"
+
+    hofund checks connections [while Prometheus collects metrics](../tools/hofund/faq.md#when-are-connections-checked), one after another. The time of all checks together has to be shorter than `scrape_timeout`, which is 10 seconds by default. Otherwise [you lose all metrics of the application](../tools/hofund/faq.md#all-metrics-disappear-when-a-database-is-down).
 
 Prometheus now gets one line for each connection:
 
