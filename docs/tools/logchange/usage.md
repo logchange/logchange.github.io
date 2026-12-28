@@ -355,7 +355,7 @@ git checkout feature-branch-1.2
             with:
               fetch-depth: 0
           - name: Check entries
-            run: docker run --rm -v "$PWD:/code" logchange/logchange:1.21.0 logchange lint
+            run: docker run --rm -v "$PWD:/code" logchange/logchange:1.21.1 logchange lint
           # Remove this step if not every pull request needs an entry
           - name: Require a new entry
             if: ${{ !startsWith(github.head_ref, 'release-') }}
@@ -367,7 +367,7 @@ git checkout feature-branch-1.2
     ```yaml title=".gitlab-ci.yml"
     changelog:
       stage: test
-      image: logchange/logchange:1.21.0
+      image: logchange/logchange:1.21.1
       script:
         - logchange lint
       rules:

@@ -23,7 +23,7 @@ At the end of this page you will have a generated `CHANGELOG.md` in your own pro
     Nothing to install. Add an alias, and then use the commands from the **CLI** tabs below:
 
     ```bash
-    alias logchange='docker run --rm -it -u "$(id -u):$(id -g)" -v "$PWD:/code" logchange/logchange:1.21.0 logchange'
+    alias logchange='docker run --rm -it -u "$(id -u):$(id -g)" -v "$PWD:/code" logchange/logchange:1.21.1 logchange'
     ```
 
     The alias works in Bash and Zsh. With Podman or rootless Docker leave out the `-u` option.
@@ -34,7 +34,7 @@ At the end of this page you will have a generated `CHANGELOG.md` in your own pro
     <plugin>
         <groupId>dev.logchange</groupId>
         <artifactId>logchange-maven-plugin</artifactId>
-        <version>1.21.0</version>
+        <version>1.21.1</version>
     </plugin>
     ```
 
@@ -46,7 +46,7 @@ At the end of this page you will have a generated `CHANGELOG.md` in your own pro
 
     ```groovy title="build.gradle"
     plugins {
-        id 'dev.logchange' version '1.21.0'
+        id 'dev.logchange' version '1.21.1'
     }
     ```
 

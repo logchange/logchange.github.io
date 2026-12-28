@@ -13,7 +13,7 @@ description: Answers to common questions about logchange, from migration of an e
 - **Maven Plugin**: Best for Java/JVM projects using Maven
 - **Gradle Plugin**: Best for Java/JVM projects using Gradle
 
-All of them read the same files, so you can mix them. There are two differences: the plugins take the version to release from the project, and [custom templates](templates.md) currently need a plugin.
+All of them read the same files, so you can mix them. There are two differences: the plugins take the version to release from the project, and some Java methods and locales in [custom templates](templates.md#available-data) work only in the plugins.
 
 ### Q: Can I use logchange in an existing project with an existing CHANGELOG.md?
 
@@ -174,7 +174,7 @@ This prevents conflicts when merging branches with different target versions.
 ```yaml
 # GitHub Actions
 - name: Validate Changelog Entries
-  run: docker run --rm -v "$PWD:/code" logchange/logchange:1.21.0 logchange lint
+  run: docker run --rm -v "$PWD:/code" logchange/logchange:1.21.1 logchange lint
 ```
 
 See [CI/CD Integration](usage.md#cicd-integration) for complete examples.

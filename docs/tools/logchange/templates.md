@@ -6,10 +6,6 @@ description: Generate release notes and changelogs in your own format, such as H
 
 `CHANGELOG.md` and `version-summary.md` have a format that suits most projects. When you need another one, for example HTML for a website or shorter notes for a chat, add a template.
 
-!!! warning "Use the Maven or Gradle plugin for templates"
-
-    In version 1.21.0 the CLI and the Docker image fail on custom templates with `InstantiationException: com.hubspot.jinjava.lib.exptest.IsDefinedExpTest`. The Maven plugin works correctly. It also works in projects without `pom.xml`: `mvn dev.logchange:logchange-maven-plugin:1.21.0:generate`.
-
 If you only want to change labels or the format of a single line, you do not need a template. See [Configuration](usage.md#configuration).
 
 ## Quick start
@@ -39,7 +35,7 @@ changelog:
       - path: release-notes.html
 ```
 
-**3.** Run `mvn logchange:generate`. The result is in the directory of every version:
+**3.** Run `logchange generate`, `mvn logchange:generate` or `./gradlew logchangeGenerate`. The result is in the directory of every version:
 
 ```html title="changelog/v1.4.0/release-notes.html"
 <h2>Version 1.4.0, 2026-12-27</h2>
@@ -116,6 +112,13 @@ changelog:
 ## Available data
 
 Templates use [Jinjava](https://github.com/HubSpot/jinjava), which supports most of the Jinja2 syntax. The inline form `for ... if ...` does not work, put an `if` inside the loop.
+
+!!! note "Templates in the CLI and the Docker image"
+
+    They work since logchange 1.21.1, with two differences from the Maven and Gradle plugins:
+
+    - Some Java methods of lists and numbers fail, for example `entry.getIssues().size()` or `issue.toString()`. Use filters: `entry.issues | length`, `issue | string`.
+    - Only the English locale works. With any other, names of months and days stay English and numbers look like `1,234.5`. Dates made only of digits, such as `%d.%m.%Y`, are not affected.
 
 A version summary gets the object `version`, a changelog template gets `changelog` with the list `changelog.versions`.
 
