@@ -26,7 +26,7 @@ Hofund is the sword of Heimdall, the guardian in Norse mythology who sees everyt
 
 ### When are connections checked?
 
-Each time Prometheus collects metrics, there are no checks in the background. The time of all checks adds to the time of the scrape, so keep timeouts short and make sure that `scrape_timeout` is long enough.
+Each time Prometheus collects metrics, there are no checks in the background. The time of all checks adds to the time of the scrape, so keep timeouts short and make sure that `scrape_timeout` is long enough. A database adds at most 2 seconds, in versions older than 3.1.4 [much more](#all-metrics-disappear-when-a-database-is-down).
 
 ### Why is my connection down when the service works?
 
@@ -86,6 +86,22 @@ Two connections have the same target. Give them different names, or different de
 1. Is `prometheus` in `management.endpoints.web.exposure.include`?
 2. Is `micrometer-registry-prometheus` among the dependencies?
 3. Is `hofund.enabled` or the export of Prometheus metrics turned off, for example in tests?
+
+### All metrics disappear when a database is down
+
+hofund older than 3.1.4 waits for a broken database as long as the connection pool does, in HikariCP 30 seconds by default. Prometheus gives up after 10, so you lose all metrics of the application instead of seeing `0`. With Spring Boot 4 update hofund. With Spring Boot 2 and 3 there is no fixed version, so make the timeouts of the pool shorter:
+
+```yaml title="application.yml"
+spring:
+  datasource:
+    hikari:
+      connection-timeout: 2000 # milliseconds, the default is 30 seconds
+      validation-timeout: 1000 # has to be shorter than connection-timeout
+```
+
+These settings apply to the whole application, so choose values that are also good for its normal work. If you create `DataSource` beans yourself, set the timeouts on each of them.
+
+If it still happens, all checks together take longer than `scrape_timeout`, which is 10 seconds by default. The times of all broken connections add up, so increase `scrape_timeout`. It cannot be longer than `scrape_interval`.
 
 ### Grafana shows applications without lines
 

@@ -111,6 +111,8 @@ Both versions are visible in the metric. If the detected one is too low, the [co
 
 Every `DataSource` in the application is checked automatically, also when there are several of them. PostgreSQL, Oracle and H2 are recognized and named, for example `cart_database_postgresql`. Others are checked with `SELECT 1` and get a name that ends with `_database_unknown`. [Read more](faq.md#why-is-my-database-missing) if you see this name for a known database.
 
+*Since 3.1.4.* A check of a database takes at most 2 seconds. If during this time the database does not answer, or the connection pool has no free connection, the metric shows `0`.
+
 ## Queue connections
 
 *Since 3.1.0.* hofund does not depend on any messaging client. You give it a function that connects to the broker: if it returns, the connection works, if it throws, it does not.
